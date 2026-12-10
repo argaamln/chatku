@@ -71,6 +71,22 @@ h1{margin:4px 0 2px;text-align:center;font-size:24px;color:var(--brand)}
   #msgs{padding:12px}
   .m{max-width:88%}
 }
+
+.av{background-size:cover;background-position:center}
+.mod{position:fixed;inset:0;background:rgba(0,0,0,.55);display:grid;place-items:center;padding:16px;z-index:50;overflow:auto}
+.pc{background:var(--panel);border-radius:16px;width:100%;max-width:400px;overflow:hidden}
+.pb{height:140px;background:linear-gradient(135deg,#00a884,#1d9bf0);background-size:cover;background-position:center;position:relative}
+.pcl{position:absolute;top:8px;left:8px;background:rgba(0,0,0,.45);color:#fff}
+.pedit{position:absolute;right:8px;bottom:8px}
+.pavw{position:relative;width:96px;margin:-48px 0 0 18px}
+.pav{width:96px;height:96px;font-size:38px;border:4px solid var(--panel)}
+.pavw .pedit{right:-8px;bottom:0;padding:4px 8px}
+.pbody{padding:8px 18px 20px;display:grid;gap:8px}
+.pbody h2{margin:0;font-size:20px}
+.pbody small{color:var(--sub)}
+.pbody p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+textarea{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;width:100%;resize:none;outline:none}
+textarea:focus{border-color:var(--brand)}
 </style>
 </head>
 <body>
@@ -95,6 +111,7 @@ h1{margin:4px 0 2px;text-align:center;font-size:24px;color:var(--brand)}
     <div class="me">
       <div class="av" id="meAv"></div>
       <div class="nm" id="meNm"></div>
+      <button class="ib" id="bPro" title="Profil saya">🙍</button>
       <button class="ib" id="bFr" title="Tambah teman">👤</button>
       <button class="ib" id="bNew" title="Buat grup">➕</button>
       
@@ -129,6 +146,26 @@ h1{margin:4px 0 2px;text-align:center;font-size:24px;color:var(--brand)}
   </section>
 </div>
 
+<div id="pm" class="mod hidden">
+  <div class="pc">
+    <div class="pb" id="pBan">
+      <button class="ib pcl" id="pX" title="Tutup">✕</button>
+      <button class="btn sm pedit hidden" id="pBanBtn">📷 Ganti banner</button>
+    </div>
+    <div class="pavw"><div class="av pav" id="pAv"></div><button class="btn sm pedit hidden" id="pAvBtn">📷</button></div>
+    <div class="pbody">
+      <h2 id="pNm"></h2>
+      <small id="pUn"></small>
+      <p id="pBio"></p>
+      <textarea id="pBioIn" class="hidden" rows="3" maxlength="120" placeholder="Tulis bio kamu (maks. 120 karakter)"></textarea>
+      <p class="err" id="pErr"></p>
+      <button class="btn hidden" id="pSave">Simpan bio</button>
+      <button class="btn hidden" id="pChat">Kirim pesan</button>
+    </div>
+    <input type="file" id="fAv" accept="image/*" class="hidden">
+    <input type="file" id="fBan" accept="image/*" class="hidden">
+  </div>
+</div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
@@ -170,10 +207,10 @@ $('#af').onsubmit=async e=>{
 function enter(u){
   me=u;$('#auth').classList.add('hidden');$('#app').classList.remove('hidden');
   $('#meAv').textContent=ini(u);renderMe();
-  db.collection('users').onSnapshot(s=>{users={};s.docs.forEach(d=>{const x=d.data();users[d.id]={verified:!!x.verified}});renderMe();renderLists();renderHead();renderChat()});
+  db.collection('users').onSnapshot(s=>{users={};s.docs.forEach(d=>{const x=d.data();users[d.id]={verified:!!x.verified,bio:String(x.bio||'').slice(0,120),avatar:safeImg(x.avatar),banner:safeImg(x.banner)}});renderMe();renderLists();renderHead();renderChat();if(pmUser)renderProfile(false)});
   db.collection('groups').onSnapshot(s=>{groups=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.ts||0)-(a.ts||0));renderLists();renderHead()});
 }
-function renderMe(){const n=$('#meNm');n.textContent='';n.append(nameEl(me));
+function renderMe(){const n=$('#meNm');n.textContent='';n.append(nameEl(me));setAv($('#meAv'),me);
   const v=verified(me);$('#vTxt').textContent=v?'Akunmu sudah memiliki centang biru.':'Centang biru menandai akun terverifikasi di samping namamu di semua grup. Ini versi simulasi tanpa pembayaran.';
   $('#vBtn').textContent=v?'Lepas centang biru':'Aktifkan centang biru';$('#vBtn').className='btn sm'+(v?' ghost':'')}
 $('#bOut').onclick=()=>{store.del('chatku_me');location.reload()};
@@ -205,7 +242,7 @@ $('#gc').onclick=async()=>{
 // ---------- lists ----------
 function row(g,joined){
   const r=document.createElement('div');r.className='row'+(g.id===gid?' on':'');
-  const a=document.createElement('div');a.className='av';a.textContent=ini(gname(g));
+  const a=document.createElement('div');a.className='av';if(g.dm)setAv(a,peer(g));else a.textContent=ini(g.name);
   const t=document.createElement('div');t.className='t';const b=document.createElement('b');if(g.dm)b.append(nameEl(peer(g)));else b.textContent=g.name;const s=document.createElement('small');s.textContent=g.dm?'Chat pribadi':(g.members||[]).length+' anggota';t.append(b,s);
   r.append(a,t);
   if(joined)r.onclick=()=>open(g.id);
@@ -236,7 +273,7 @@ function open(id){
 $('#back').onclick=()=>{$('#app').classList.remove('open')};
 function renderHead(){
   const g=groups.find(x=>x.id===gid);if(!g)return;
-  $('#gAv').textContent=ini(gname(g));const gn=$('#gNm');gn.textContent='';if(g.dm)gn.append(nameEl(peer(g)));else gn.textContent=g.name;$('#gMem').textContent=g.dm?'Chat pribadi':(g.members||[]).join(', ');
+  if(g.dm)setAv($('#gAv'),peer(g));else{$('#gAv').style.backgroundImage='';$('#gAv').textContent=ini(g.name)}const gn=$('#gNm');gn.textContent='';if(g.dm)gn.append(nameEl(peer(g)));else gn.textContent=g.name;$('#gMem').textContent=g.dm?'Chat pribadi':(g.members||[]).join(', ');
 }
 function renderChat(){
   const box=$('#msgs');if(!gid){return}
@@ -244,7 +281,7 @@ function renderChat(){
   box.textContent='';
   msgs.forEach(m=>{
     const d=document.createElement('div');d.className='m'+(m.from===me?' me':'');
-    if(m.from!==me&&!isDmCur()){const w=document.createElement('div');w.className='who';w.append(nameEl(m.from));d.append(w)}
+    if(m.from!==me&&!isDmCur()){const w=document.createElement('div');w.className='who';w.append(nameEl(m.from));w.style.cursor='pointer';w.onclick=()=>openProfile(m.from);d.append(w)}
     const tx=document.createElement('span');tx.textContent=m.text;
     const tm=document.createElement('span');tm.className='tm';tm.textContent=hm(m.ts);
     d.append(tx,tm);box.append(d);
@@ -255,6 +292,48 @@ $('#send').onsubmit=async e=>{
   e.preventDefault();const i=$('#mi'),t=i.value.trim();if(!t||!gid)return;i.value='';
   try{await db.collection('messages/'+gid+'/items').add({from:me,text:t,ts:Date.now()})}catch(x){i.value=t}
 };
+
+// ---------- profil ----------
+let pmUser=null;
+const safeImg=v=>typeof v==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(v)?v:'';
+function setAv(el,u){const x=users[u]||{};el.textContent='';el.style.backgroundImage=x.avatar?'url('+x.avatar+')':'';if(!x.avatar)el.textContent=ini(u)}
+function resize(file,w,h){return new Promise((ok,no)=>{const im=new Image(),url=URL.createObjectURL(file);im.onload=()=>{const c=document.createElement('canvas');c.width=w;c.height=h;const r=Math.max(w/im.width,h/im.height),sw=w/r,sh=h/r;c.getContext('2d').drawImage(im,(im.width-sw)/2,(im.height-sh)/2,sw,sh,0,0,w,h);URL.revokeObjectURL(url);ok(c.toDataURL('image/jpeg',0.8))};im.onerror=no;im.src=url})}
+function openProfile(u){pmUser=u;$('#pErr').textContent='';$('#pm').classList.remove('hidden');renderProfile(true)}
+function renderProfile(first){
+  const u=pmUser,x=users[u]||{},own=u===me;
+  $('#pBan').style.backgroundImage=x.banner?'url('+x.banner+')':'';
+  setAv($('#pAv'),u);
+  const n=$('#pNm');n.textContent='';n.append(nameEl(u));
+  $('#pUn').textContent='@'+u;
+  $('#pBio').textContent=x.bio||'Belum ada bio.';
+  $('#pBio').classList.toggle('hidden',own);
+  $('#pBioIn').classList.toggle('hidden',!own);
+  $('#pSave').classList.toggle('hidden',!own);
+  ['pBanBtn','pAvBtn'].forEach(i=>$('#'+i).classList.toggle('hidden',!own));
+  $('#pChat').classList.toggle('hidden',own);
+  if(own&&first)$('#pBioIn').value=x.bio||'';
+}
+function closeProfile(){pmUser=null;$('#pm').classList.add('hidden')}
+async function openDm(u){const id='dm_'+[me,u].sort().join('_'),r=db.doc('groups/'+id),e=await r.get();if(!e.exists)await r.set({dm:true,members:[me,u],createdBy:me,ts:Date.now()});open(id)}
+$('#pX').onclick=closeProfile;
+$('#pm').onclick=e=>{if(e.target.id==='pm')closeProfile()};
+$('#bPro').onclick=()=>openProfile(me);
+$('#meAv').onclick=$('#meNm').onclick=()=>openProfile(me);
+$('#gAv').onclick=$('#gNm').onclick=()=>{const g=groups.find(x=>x.id===gid);if(g&&g.dm)openProfile(peer(g))};
+$('#pAvBtn').onclick=()=>$('#fAv').click();
+$('#pBanBtn').onclick=()=>$('#fBan').click();
+async function upImg(input,field,w,h){
+  const f=input.files[0];input.value='';if(!f)return;
+  const er=$('#pErr');er.textContent='';
+  try{await db.doc('users/'+me).update({[field]:await resize(f,w,h)})}catch(e){er.textContent='Gagal mengunggah gambar. Coba foto lain.'}
+}
+$('#fAv').onchange=e=>upImg(e.target,'avatar',256,256);
+$('#fBan').onchange=e=>upImg(e.target,'banner',900,300);
+$('#pSave').onclick=async()=>{
+  const er=$('#pErr');er.textContent='';
+  try{await db.doc('users/'+me).update({bio:$('#pBioIn').value.trim().slice(0,120)});er.textContent='Bio tersimpan \u2713'}catch(e){er.textContent='Gagal menyimpan bio.'}
+};
+$('#pChat').onclick=async()=>{const u=pmUser;closeProfile();try{await openDm(u)}catch(e){}};
 
 // ---------- boot ----------
 (async()=>{
