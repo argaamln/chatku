@@ -1,2 +1,0 @@
-# chatku
-chat everyone
