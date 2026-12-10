@@ -90,6 +90,19 @@ textarea:focus{border-color:var(--brand)}
 #toast{position:fixed;top:calc(12px + env(safe-area-inset-top,0px));right:12px;max-width:min(320px,calc(100% - 24px));background:var(--panel);color:var(--text);border-left:4px solid var(--brand);border-radius:10px;padding:10px 14px;box-shadow:0 6px 24px rgba(0,0,0,.25);z-index:60;cursor:pointer;display:grid;gap:2px}
 #toast span{color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ub{background:var(--brand);color:#fff;border-radius:999px;font-size:12px;font-weight:700;min-width:22px;height:22px;display:grid;place-items:center;padding:0 6px;flex:none}
+.mr{display:flex;align-items:flex-end;gap:6px;align-self:flex-start;max-width:85%}
+.mr .m{max-width:100%}
+.av.sm{width:30px;height:30px;font-size:13px}
+.mr .sp{width:30px;flex:none}
+#head .t,#head .av{cursor:pointer}
+.mem{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--line)}
+.mem .av{width:34px;height:34px;font-size:14px;cursor:pointer}
+.mem .t{flex:1;min-width:0}
+.mem .t b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mem .t small{color:var(--sub)}
+.mem .acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.btn.dng{background:transparent;color:#e5484d;border:1px solid #e5484d}
+.gadd{display:flex;gap:8px;margin-top:4px}
 </style>
 </head>
 <body>
@@ -150,6 +163,26 @@ textarea:focus{border-color:var(--brand)}
   </section>
 </div>
 
+<div id="gm" class="mod hidden">
+  <div class="pc">
+    <div class="pb" style="height:90px"><button class="ib pcl" id="gX" title="Tutup">✕</button></div>
+    <div class="pavw"><div class="av pav" id="gmAv"></div><button class="btn sm pedit hidden" id="gmAvBtn">📷</button></div>
+    <div class="pbody">
+      <h2 id="gmNm"></h2>
+      <input id="gmName" class="hidden" maxlength="40" placeholder="Nama grup">
+      <small id="gmCount"></small>
+      <p id="gmDesc"></p>
+      <textarea id="gmDescIn" class="hidden" rows="2" maxlength="120" placeholder="Deskripsi grup (maks. 120 karakter)"></textarea>
+      <button class="btn sm hidden" id="gmSave">Simpan pengaturan</button>
+      <div class="sec" style="padding:8px 0 0">Anggota</div>
+      <div id="gmList"></div>
+      <div class="gadd hidden" id="gmAdd"><input id="gmUser" placeholder="Username yang ditambahkan" autocapitalize="none"><button class="btn sm" id="gmAddBtn">Tambah</button></div>
+      <p class="err" id="gmErr"></p>
+      <button class="btn dng" id="gmLeave">Keluar grup</button>
+    </div>
+    <input type="file" id="fGav" accept="image/*" class="hidden">
+  </div>
+</div>
 <div id="toast" class="hidden"></div>
 <div id="pm" class="mod hidden">
   <div class="pc">
@@ -212,8 +245,8 @@ $('#af').onsubmit=async e=>{
 function enter(u){
   me=u;loadRead();$('#auth').classList.add('hidden');$('#app').classList.remove('hidden');
   $('#meAv').textContent=ini(u);renderMe();
-  db.collection('users').onSnapshot(s=>{users={};s.docs.forEach(d=>{const x=d.data();users[d.id]={verified:!!x.verified,bio:String(x.bio||'').slice(0,120),avatar:safeImg(x.avatar),banner:safeImg(x.banner)}});renderMe();renderLists();renderHead();renderChat();if(pmUser)renderProfile(false)});
-  db.collection('groups').onSnapshot(s=>{groups=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.ts||0)-(a.ts||0));renderLists();renderHead();syncSubs()});
+  db.collection('users').onSnapshot(s=>{users={};s.docs.forEach(d=>{const x=d.data();users[d.id]={verified:!!x.verified,bio:String(x.bio||'').slice(0,120),avatar:safeImg(x.avatar),banner:safeImg(x.banner)}});renderMe();renderLists();renderHead();renderChat();if(pmUser)renderProfile(false);if(gmId)renderGroupInfo(false)});
+  db.collection('groups').onSnapshot(s=>{groups=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.ts||0)-(a.ts||0));renderLists();renderHead();syncSubs();if(gmId)renderGroupInfo(false)});
 }
 function renderMe(){const n=$('#meNm');n.textContent='';n.append(nameEl(me));setAv($('#meAv'),me);
   const v=verified(me);$('#vTxt').textContent=v?'Akunmu sudah memiliki centang biru.':'Centang biru menandai akun terverifikasi di samping namamu di semua grup. Ini versi simulasi tanpa pembayaran.';
@@ -241,13 +274,13 @@ $('#fa').onclick=async()=>{
 $('#vBtn').onclick=async()=>{try{await db.doc('users/'+me).update({verified:!verified(me)})}catch(e){}};
 $('#gc').onclick=async()=>{
   const n=$('#gn').value.trim();if(!n)return;
-  try{const r=await db.collection('groups').add({name:n,members:[me],createdBy:me,ts:Date.now()});$('#gn').value='';$('#pNew').classList.add('hidden');open(r.id)}catch(e){}
+  try{const r=await db.collection('groups').add({name:n,members:[me],admins:[me],createdBy:me,ts:Date.now()});$('#gn').value='';$('#pNew').classList.add('hidden');open(r.id)}catch(e){}
 };
 
 // ---------- lists ----------
 function row(g,joined){
   const r=document.createElement('div');r.className='row'+(g.id===gid?' on':'');
-  const a=document.createElement('div');a.className='av';if(g.dm)setAv(a,peer(g));else a.textContent=ini(g.name);
+  const a=document.createElement('div');a.className='av';setGAv(a,g);
   const t=document.createElement('div');t.className='t';const b=document.createElement('b');if(g.dm)b.append(nameEl(peer(g)));else b.textContent=g.name;const s=document.createElement('small');s.textContent=g.dm?'Chat pribadi':(g.members||[]).length+' anggota';t.append(b,s);
   r.append(a,t);const un=unreadOf(g.id);if(joined&&un){const bd=document.createElement('span');bd.className='ub';bd.textContent=un>99?'99+':un;r.append(bd)}
   if(joined)r.onclick=()=>open(g.id);
@@ -278,18 +311,24 @@ function open(id){
 $('#back').onclick=()=>{$('#app').classList.remove('open')};
 function renderHead(){
   const g=groups.find(x=>x.id===gid);if(!g)return;
-  if(g.dm)setAv($('#gAv'),peer(g));else{$('#gAv').style.backgroundImage='';$('#gAv').textContent=ini(g.name)}const gn=$('#gNm');gn.textContent='';if(g.dm)gn.append(nameEl(peer(g)));else gn.textContent=g.name;$('#gMem').textContent=g.dm?'Chat pribadi':(g.members||[]).join(', ');
+  setGAv($('#gAv'),g);const gn=$('#gNm');gn.textContent='';if(g.dm)gn.append(nameEl(peer(g)));else gn.textContent=g.name;$('#gMem').textContent=g.dm?'Chat pribadi':(g.members||[]).join(', ');
 }
 function renderChat(){
   const box=$('#msgs');if(!gid){return}
   const near=box.scrollHeight-box.scrollTop-box.clientHeight<120;
   box.textContent='';
-  msgs.forEach(m=>{
+  msgs.forEach((m,i)=>{
     const d=document.createElement('div');d.className='m'+(m.from===me?' me':'');
     if(m.from!==me&&!isDmCur()){const w=document.createElement('div');w.className='who';w.append(nameEl(m.from));w.style.cursor='pointer';w.onclick=()=>openProfile(m.from);d.append(w)}
     const tx=document.createElement('span');tx.textContent=m.text;
     const tm=document.createElement('span');tm.className='tm';tm.textContent=hm(m.ts);
-    d.append(tx,tm);box.append(d);
+    d.append(tx,tm);
+    if(m.from!==me&&!isDmCur()){
+      const r=document.createElement('div');r.className='mr';
+      if(!msgs[i+1]||msgs[i+1].from!==m.from){const av=document.createElement('div');av.className='av sm';setAv(av,m.from);av.onclick=()=>openProfile(m.from);r.append(av)}
+      else{const sp=document.createElement('div');sp.className='sp';r.append(sp)}
+      r.append(d);box.append(r);
+    }else box.append(d);
   });
   if(near||msgs.length<2)box.scrollTop=box.scrollHeight;
 }
@@ -324,7 +363,7 @@ $('#pX').onclick=closeProfile;
 $('#pm').onclick=e=>{if(e.target.id==='pm')closeProfile()};
 $('#bPro').onclick=()=>openProfile(me);
 $('#meAv').onclick=$('#meNm').onclick=()=>openProfile(me);
-$('#gAv').onclick=$('#gNm').onclick=()=>{const g=groups.find(x=>x.id===gid);if(g&&g.dm)openProfile(peer(g))};
+$('#gAv').onclick=$('#gNm').onclick=$('#gMem').onclick=()=>{const g=groups.find(x=>x.id===gid);if(!g)return;if(g.dm)openProfile(peer(g));else openGroupInfo(g.id)};
 $('#pAvBtn').onclick=()=>$('#fAv').click();
 $('#pBanBtn').onclick=()=>$('#fBan').click();
 async function upImg(input,field,w,h){
@@ -339,6 +378,70 @@ $('#pSave').onclick=async()=>{
   try{await db.doc('users/'+me).update({bio:$('#pBioIn').value.trim().slice(0,120)});er.textContent='Bio tersimpan \u2713'}catch(e){er.textContent='Gagal menyimpan bio.'}
 };
 $('#pChat').onclick=async()=>{const u=pmUser;closeProfile();try{await openDm(u)}catch(e){}};
+
+// ---------- kelola grup ----------
+let gmId=null;
+const adminsOf=g=>g.admins&&g.admins.length?g.admins:[g.createdBy];
+function setGAv(el,g){if(g.dm)return setAv(el,peer(g));const im=safeImg(g.avatar);el.textContent='';el.style.backgroundImage=im?'url('+im+')':'';if(!im)el.textContent=ini(g.name)}
+function openGroupInfo(id){gmId=id;$('#gmErr').textContent='';$('#gm').classList.remove('hidden');renderGroupInfo(true)}
+function closeGroupInfo(){gmId=null;$('#gm').classList.add('hidden')}
+async function gUpdate(data,okMsg){const er=$('#gmErr');er.textContent='';try{await db.doc('groups/'+gmId).update(data);if(okMsg)er.textContent=okMsg;return true}catch(e){er.textContent='Gagal menyimpan, coba lagi.';return false}}
+function mbtn(txt,cls,fn){const b=document.createElement('button');b.className='btn sm '+cls;b.textContent=txt;b.onclick=fn;return b}
+function renderGroupInfo(first){
+  const g=groups.find(x=>x.id===gmId);if(!g){closeGroupInfo();return}
+  const adm=adminsOf(g),iAdm=adm.includes(me),owner=g.createdBy===me,mem=g.members||[];
+  setGAv($('#gmAv'),g);
+  $('#gmNm').textContent=g.name;$('#gmNm').classList.toggle('hidden',iAdm);
+  $('#gmName').classList.toggle('hidden',!iAdm);
+  $('#gmDesc').textContent=g.desc||'Belum ada deskripsi.';$('#gmDesc').classList.toggle('hidden',iAdm);
+  $('#gmDescIn').classList.toggle('hidden',!iAdm);
+  if(iAdm&&first){$('#gmName').value=g.name;$('#gmDescIn').value=g.desc||''}
+  ['gmSave','gmAvBtn','gmAdd'].forEach(i=>$('#'+i).classList.toggle('hidden',!iAdm));
+  $('#gmCount').textContent=mem.length+' anggota \u2022 '+(iAdm?'kamu admin':'kamu anggota');
+  const L=$('#gmList');L.textContent='';
+  mem.slice().sort((a,b)=>(adm.includes(b)?1:0)-(adm.includes(a)?1:0)).forEach(u=>{
+    const r=document.createElement('div');r.className='mem';
+    const a=document.createElement('div');a.className='av';setAv(a,u);a.onclick=()=>openProfile(u);
+    const t=document.createElement('div');t.className='t';
+    const b=document.createElement('b');b.append(nameEl(u));
+    const sm=document.createElement('small');sm.textContent=u===g.createdBy?'Pembuat grup':(adm.includes(u)?'Admin':'Anggota');
+    t.append(b,sm);r.append(a,t);
+    if(iAdm&&u!==me&&u!==g.createdBy){
+      const ac=document.createElement('div');ac.className='acts';
+      const isA=adm.includes(u);
+      if(!isA)ac.append(mbtn('Jadikan admin','ghost',()=>gUpdate({admins:[...adm,u]})));
+      else if(owner)ac.append(mbtn('Cabut admin','ghost',()=>gUpdate({admins:adm.filter(x=>x!==u)})));
+      if(!isA||owner)ac.append(mbtn('Keluarkan','dng',()=>gUpdate({members:mem.filter(x=>x!==u),admins:adm.filter(x=>x!==u)})));
+      r.append(ac);
+    }
+    L.append(r);
+  });
+}
+$('#gX').onclick=closeGroupInfo;
+$('#gm').onclick=e=>{if(e.target.id==='gm')closeGroupInfo()};
+$('#gmSave').onclick=()=>{const n=$('#gmName').value.trim();if(!n){$('#gmErr').textContent='Nama grup tidak boleh kosong.';return}gUpdate({name:n,desc:$('#gmDescIn').value.trim().slice(0,120)},'Tersimpan \u2713')};
+$('#gmAvBtn').onclick=()=>$('#fGav').click();
+$('#fGav').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{await gUpdate({avatar:await resize(f,256,256)})}catch(x){$('#gmErr').textContent='Gagal mengunggah gambar.'}};
+$('#gmAddBtn').onclick=async()=>{
+  const g=groups.find(x=>x.id===gmId),u=$('#gmUser').value.trim().toLowerCase(),er=$('#gmErr');er.textContent='';
+  if(!g||!u)return;
+  if((g.members||[]).includes(u)){er.textContent='Dia sudah ada di grup.';return}
+  try{
+    const s=await db.doc('users/'+u).get();
+    if(!s.exists){er.textContent='Username tidak ditemukan.';return}
+    if(await gUpdate({members:[...(g.members||[]),u]}))$('#gmUser').value='';
+  }catch(e){er.textContent='Gagal menambah anggota.'}
+};
+$('#gmLeave').onclick=async()=>{
+  const g=groups.find(x=>x.id===gmId);if(!g)return;
+  const mem=(g.members||[]).filter(x=>x!==me);
+  try{
+    if(!mem.length)await db.doc('groups/'+g.id).delete();
+    else{let adm=adminsOf(g).filter(x=>x!==me);if(!adm.length)adm=[mem[0]];await db.doc('groups/'+g.id).update({members:mem,admins:adm,createdBy:g.createdBy===me?adm[0]:g.createdBy})}
+    const id=g.id;closeGroupInfo();
+    if(gid===id){gid=null;if(unM){unM();unM=null}$('#chat').classList.add('hidden');$('#empty').classList.remove('hidden');$('#app').classList.remove('open')}
+  }catch(e){$('#gmErr').textContent='Gagal keluar grup.'}
+};
 
 // ---------- notifikasi ----------
 let lastRead={},subs={},track={},notifOn=store.get('chatku_notif')!=='off',ac=null,toastT=null;
