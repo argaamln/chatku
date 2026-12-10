@@ -129,7 +129,11 @@ h1{margin:4px 0 2px;text-align:center;font-size:24px;color:var(--brand)}
   </section>
 </div>
 
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
+// ISI DENGAN KONFIGURASI DARI FIREBASE (Project settings > Your apps > Web app)
+const firebaseConfig={apiKey:"AIzaSyAcQoWYFj_-p9P8yclovHwTATmDvwZC9F4",authDomain:"chatku-fc77e.firebaseapp.com",projectId:"chatku-fc77e",appId:"1:912569028963:web:31271813eb23260bd58356"};
 const $=s=>document.querySelector(s);
 const BADGE='<svg width="16" height="16" viewBox="0 0 24 24" aria-label="Terverifikasi"><circle cx="12" cy="12" r="11" fill="#1d9bf0"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 let db=null,me=null,users={},groups=[],gid=null,unM=null,mode='login',msgs=[];
@@ -147,7 +151,7 @@ function setMode(m){mode=m;$('#tL').classList.toggle('on',m==='login');$('#tR').
 $('#tL').onclick=()=>setMode('login');$('#tR').onclick=()=>setMode('reg');
 $('#af').onsubmit=async e=>{
   e.preventDefault();const err=$('#ae');err.textContent='';
-  if(!db){err.textContent='Database belum siap. Pastikan kamu sudah masuk ke claude.ai.';return}
+  if(!db){err.textContent='Firebase belum siap. Cek firebaseConfig di index.html.';return}
   const u=$('#u').value.trim().toLowerCase(),p=$('#p').value;
   if(!/^[a-z0-9_]{1,20}$/.test(u)||(mode==='reg'&&u.length<5)){err.textContent='Username 5 sampai 20 karakter: huruf kecil, angka, atau _.';return}
   if(mode==='reg'&&p.length<8){err.textContent='Password minimal 8 karakter.';return}
@@ -254,8 +258,11 @@ $('#send').onsubmit=async e=>{
 
 // ---------- boot ----------
 (async()=>{
-  try{db=window.claude?await claude.use('db'):null}catch(e){db=null}
-  if(!db){$('#ae').textContent='Database belum tersedia. Buka halaman ini lewat akun claude.ai kamu.';return}
+  try{
+    if(firebaseConfig.apiKey.startsWith('ISI'))throw new Error('config');
+    firebase.initializeApp(firebaseConfig);db=firebase.firestore();
+  }catch(e){db=null}
+  if(!db){$('#ae').textContent='Firebase belum diisi. Isi firebaseConfig di bagian atas script index.html.';return}
   const saved=store.get('chatku_me');
   if(saved){try{const s=await db.doc('users/'+saved).get();if(s.exists)enter(saved)}catch(e){}}
 })();
