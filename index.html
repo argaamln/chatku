@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>ChatKu</title>
+<meta name="claude:search" content="Aplikasi chat mirip WhatsApp. Pengguna daftar dan masuk dengan username dan password, menambah teman untuk chat pribadi, membuat atau bergabung ke grup, dan mengirim pesan secara real-time. Centang biru terverifikasi seperti di TikTok khusus untuk akun resmi pemilik. Tampilan hijau dengan gelembung chat, mendukung mode gelap dan layar ponsel.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f0f2f5;--panel:#fff;--text:#111b21;--sub:#667781;--line:#e9edef;--brand:#00a884;--brand-d:#008069;--out:#d9fdd3;--in:#fff;--chat:#efeae2;--blue:#1d9bf0;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0b141a;--panel:#111b21;--text:#e9edef;--sub:#8696a0;--line:#222d34;--out:#005c4b;--in:#202c33;--chat:#0b141a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0b141a;--panel:#111b21;--text:#e9edef;--sub:#8696a0;--line:#222d34;--out:#005c4b;--in:#202c33;--chat:#0b141a;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px);height:100%}
+*{box-sizing:border-box}
+body{margin:0;height:100%;background:var(--bg);color:var(--text);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button{font:inherit;cursor:pointer}
+input{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:11px 12px;width:100%;outline:none}
+input:focus{border-color:var(--brand)}
+.btn{background:var(--brand);color:#fff;border:0;border-radius:10px;padding:11px 16px;font-weight:600}
+.btn:hover{background:var(--brand-d)}
+.btn.ghost{background:transparent;color:var(--brand);border:1px solid var(--brand)}
+.btn.sm{padding:6px 12px;font-size:13px}
+.hidden{display:none!important}
+#auth{height:100%;display:grid;place-items:center;padding:16px}
+.card{background:var(--panel);border-radius:16px;padding:28px;width:100%;max-width:380px;box-shadow:0 4px 24px rgba(0,0,0,.08)}
+.logo{font-size:44px;text-align:center}
+h1{margin:4px 0 2px;text-align:center;font-size:24px;color:var(--brand)}
+.tag{text-align:center;color:var(--sub);margin:0 0 18px}
+.tabs{display:flex;gap:6px;margin-bottom:14px}
+.tabs button{flex:1;border:0;background:var(--bg);color:var(--sub);padding:9px;border-radius:10px;font-weight:600}
+.tabs button.on{background:var(--brand);color:#fff}
+.card form{display:grid;gap:10px}
+.err{color:#e5484d;font-size:13px;min-height:18px;margin:0}
+#app{height:100%;display:grid;grid-template-columns:340px 1fr}
+#side{background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.me{display:flex;align-items:center;gap:10px;padding:12px;background:var(--bg)}
+.av{width:40px;height:40px;border-radius:50%;background:var(--brand);color:#fff;display:grid;place-items:center;font-weight:700;flex:none}
+.me .nm{flex:1;min-width:0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ib{border:0;background:transparent;font-size:19px;padding:6px;border-radius:8px;color:var(--text)}
+.ib:hover{background:var(--line)}
+.sec{padding:8px 14px;font-size:12px;font-weight:700;color:var(--brand);text-transform:uppercase;letter-spacing:.04em}
+#lists{overflow:auto;flex:1}
+.row{display:flex;align-items:center;gap:12px;padding:10px 14px;border-bottom:1px solid var(--line);cursor:pointer}
+.row:hover,.row.on{background:var(--bg)}
+.row .t{flex:1;min-width:0}
+.row .t b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .t small{color:var(--sub)}
+.panel{padding:12px 14px;border-bottom:1px solid var(--line);display:grid;gap:8px;background:var(--bg)}
+.panel p{margin:0;color:var(--sub);font-size:13px}
+.vb{display:inline-flex;vertical-align:-3px;margin-left:3px}
+#main{display:flex;flex-direction:column;min-height:0;background:var(--chat)}
+#empty{margin:auto;text-align:center;color:var(--sub);padding:20px}
+#empty .logo{font-size:64px}
+#head{display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--bg);border-bottom:1px solid var(--line)}
+#head .t{flex:1;min-width:0}
+#head small{color:var(--sub);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#back{display:none}
+#msgs{flex:1;overflow:auto;padding:14px 8%;display:flex;flex-direction:column;gap:4px}
+.m{max-width:75%;padding:6px 9px 4px;border-radius:10px;background:var(--in);box-shadow:0 1px .5px rgba(0,0,0,.13);align-self:flex-start;word-wrap:break-word;overflow-wrap:anywhere}
+.m.me{background:var(--out);align-self:flex-end}
+.m .who{font-size:12.5px;font-weight:700;color:var(--brand)}
+.m .tm{font-size:11px;color:var(--sub);text-align:right;margin-left:12px;float:right;margin-top:6px}
+#send{display:flex;gap:8px;padding:10px 12px;background:var(--bg)}
+#send input{border-radius:22px;background:var(--panel)}
+#send .btn{border-radius:22px}
+@media (max-width:720px){
+  #app{grid-template-columns:1fr}
+  #main{display:none}
+  #app.open #side{display:none}
+  #app.open #main{display:flex}
+  #back{display:block}
+  #msgs{padding:12px}
+  .m{max-width:88%}
+}
+</style>
+</head>
+<body>
+
+<div id="auth">
+  <div class="card">
+    <div class="logo">💬</div>
+    <h1>ChatKu</h1>
+    <p class="tag">Ngobrol bareng teman dan grup</p>
+    <div class="tabs"><button id="tL" class="on">Masuk</button><button id="tR">Daftar</button></div>
+    <form id="af">
+      <input id="u" placeholder="Username (min. 5 karakter, huruf kecil, angka, _)" autocomplete="username" autocapitalize="none">
+      <input id="p" type="password" placeholder="Password (min. 8 karakter)" autocomplete="current-password">
+      <p class="err" id="ae"></p>
+      <button class="btn" id="ab">Masuk</button>
+    </form>
+  </div>
+</div>
+
+<div id="app" class="hidden">
+  <aside id="side">
+    <div class="me">
+      <div class="av" id="meAv"></div>
+      <div class="nm" id="meNm"></div>
+      <button class="ib" id="bFr" title="Tambah teman">👤</button>
+      <button class="ib" id="bNew" title="Buat grup">➕</button>
+      
+      <button class="ib" id="bOut" title="Keluar">⏻</button>
+    </div>
+    <div class="panel hidden" id="pNew">
+      <input id="gn" placeholder="Nama grup baru" maxlength="40">
+      <button class="btn sm" id="gc">Buat grup</button>
+    </div>
+    <div class="panel hidden" id="pFr">
+      <input id="fu" placeholder="Username teman" autocapitalize="none" maxlength="20">
+      <p class="err" id="fe"></p>
+      <button class="btn sm" id="fa">Tambah &amp; chat</button>
+    </div>
+    <div class="panel hidden" id="pVer">
+      <p id="vTxt"></p>
+      <button class="btn sm" id="vBtn"></button>
+    </div>
+    <div id="lists"></div>
+  </aside>
+  <section id="main">
+    <div id="empty"><div class="logo">💬</div><p>Pilih grup untuk mulai mengobrol,<br>atau buat grup baru dengan tombol ➕.</p></div>
+    <div id="chat" class="hidden" style="display:flex;flex-direction:column;flex:1;min-height:0">
+      <div id="head">
+        <button class="ib" id="back">←</button>
+        <div class="av" id="gAv"></div>
+        <div class="t"><b id="gNm"></b><small id="gMem"></small></div>
+      </div>
+      <div id="msgs"></div>
+      <form id="send"><input id="mi" placeholder="Ketik pesan" autocomplete="off" maxlength="1000"><button class="btn">Kirim</button></form>
+    </div>
+  </section>
+</div>
+
+<script>
+const $=s=>document.querySelector(s);
+const BADGE='<svg width="16" height="16" viewBox="0 0 24 24" aria-label="Terverifikasi"><circle cx="12" cy="12" r="11" fill="#1d9bf0"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+let db=null,me=null,users={},groups=[],gid=null,unM=null,mode='login',msgs=[];
+
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
+async function sha(s){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+const OWNER='zatedevs';
+const verified=u=>u===OWNER;
+function nameEl(u){const s=document.createElement('span');s.append(u);if(verified(u)){const v=document.createElement('span');v.className='vb';v.innerHTML=BADGE;s.append(v)}return s}
+const ini=s=>(s||'?').trim().charAt(0).toUpperCase();
+const hm=t=>new Date(t).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'});
+
+// ---------- auth ----------
+function setMode(m){mode=m;$('#tL').classList.toggle('on',m==='login');$('#tR').classList.toggle('on',m==='reg');$('#ab').textContent=m==='login'?'Masuk':'Buat akun';$('#p').autocomplete=m==='login'?'current-password':'new-password';$('#ae').textContent=''}
+$('#tL').onclick=()=>setMode('login');$('#tR').onclick=()=>setMode('reg');
+$('#af').onsubmit=async e=>{
+  e.preventDefault();const err=$('#ae');err.textContent='';
+  if(!db){err.textContent='Database belum siap. Pastikan kamu sudah masuk ke claude.ai.';return}
+  const u=$('#u').value.trim().toLowerCase(),p=$('#p').value;
+  if(!/^[a-z0-9_]{1,20}$/.test(u)||(mode==='reg'&&u.length<5)){err.textContent='Username 5 sampai 20 karakter: huruf kecil, angka, atau _.';return}
+  if(mode==='reg'&&p.length<8){err.textContent='Password minimal 8 karakter.';return}
+  try{
+    const ref=db.doc('users/'+u),snap=await ref.get(),h=await sha(u+':'+p);
+    if(mode==='reg'){
+      if(snap.exists){err.textContent='Username sudah dipakai.';return}
+      await ref.set({username:u,passHash:h,verified:false,createdAt:Date.now()});
+    }else{
+      if(!snap.exists||snap.data().passHash!==h){err.textContent='Username atau password salah.';return}
+    }
+    store.set('chatku_me',u);enter(u);
+  }catch(x){err.textContent='Terjadi kesalahan, coba lagi.'}
+};
+
+function enter(u){
+  me=u;$('#auth').classList.add('hidden');$('#app').classList.remove('hidden');
+  $('#meAv').textContent=ini(u);renderMe();
+  db.collection('users').onSnapshot(s=>{users={};s.docs.forEach(d=>{const x=d.data();users[d.id]={verified:!!x.verified}});renderMe();renderLists();renderHead();renderChat()});
+  db.collection('groups').onSnapshot(s=>{groups=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.ts||0)-(a.ts||0));renderLists();renderHead()});
+}
+function renderMe(){const n=$('#meNm');n.textContent='';n.append(nameEl(me));
+  const v=verified(me);$('#vTxt').textContent=v?'Akunmu sudah memiliki centang biru.':'Centang biru menandai akun terverifikasi di samping namamu di semua grup. Ini versi simulasi tanpa pembayaran.';
+  $('#vBtn').textContent=v?'Lepas centang biru':'Aktifkan centang biru';$('#vBtn').className='btn sm'+(v?' ghost':'')}
+$('#bOut').onclick=()=>{store.del('chatku_me');location.reload()};
+const peer=g=>(g.members||[]).find(x=>x!==me)||me;
+const gname=g=>g.dm?peer(g):g.name;
+const isDmCur=()=>{const g=groups.find(x=>x.id===gid);return !!(g&&g.dm)};
+const tog=id=>{['pNew','pVer','pFr'].forEach(p=>{if(p!==id)$('#'+p).classList.add('hidden')});$('#'+id).classList.toggle('hidden')};
+$('#bNew').onclick=()=>{tog('pNew');$('#gn').focus()};
+
+$('#bFr').onclick=()=>{tog('pFr');$('#fu').focus()};
+$('#fa').onclick=async()=>{
+  const u=$('#fu').value.trim().toLowerCase(),er=$('#fe');er.textContent='';
+  if(!u)return;
+  if(u===me){er.textContent='Itu username kamu sendiri.';return}
+  try{
+    const s=await db.doc('users/'+u).get();
+    if(!s.exists){er.textContent='Username tidak ditemukan.';return}
+    const id='dm_'+[me,u].sort().join('_'),r=db.doc('groups/'+id),e=await r.get();
+    if(!e.exists)await r.set({dm:true,members:[me,u],createdBy:me,ts:Date.now()});
+    $('#fu').value='';$('#pFr').classList.add('hidden');open(id);
+  }catch(x){er.textContent='Gagal menambah teman, coba lagi.'}
+};
+$('#vBtn').onclick=async()=>{try{await db.doc('users/'+me).update({verified:!verified(me)})}catch(e){}};
+$('#gc').onclick=async()=>{
+  const n=$('#gn').value.trim();if(!n)return;
+  try{const r=await db.collection('groups').add({name:n,members:[me],createdBy:me,ts:Date.now()});$('#gn').value='';$('#pNew').classList.add('hidden');open(r.id)}catch(e){}
+};
+
+// ---------- lists ----------
+function row(g,joined){
+  const r=document.createElement('div');r.className='row'+(g.id===gid?' on':'');
+  const a=document.createElement('div');a.className='av';a.textContent=ini(gname(g));
+  const t=document.createElement('div');t.className='t';const b=document.createElement('b');if(g.dm)b.append(nameEl(peer(g)));else b.textContent=g.name;const s=document.createElement('small');s.textContent=g.dm?'Chat pribadi':(g.members||[]).length+' anggota';t.append(b,s);
+  r.append(a,t);
+  if(joined)r.onclick=()=>open(g.id);
+  else{const j=document.createElement('button');j.className='btn sm';j.textContent='Gabung';j.onclick=async e=>{e.stopPropagation();try{await db.doc('groups/'+g.id).update({members:[...(g.members||[]),me]});open(g.id)}catch(x){}};r.append(j)}
+  return r;
+}
+function renderLists(){
+  const L=$('#lists');L.textContent='';
+  const mine=groups.filter(g=>!g.dm&&(g.members||[]).includes(me)),other=groups.filter(g=>!g.dm&&!(g.members||[]).includes(me)),dms=groups.filter(g=>g.dm&&(g.members||[]).includes(me));
+  const h=(t)=>{const d=document.createElement('div');d.className='sec';d.textContent=t;return d};
+  L.append(h('Teman'));
+  if(!dms.length){const p=document.createElement('p');p.style.cssText='padding:4px 14px;color:var(--sub);margin:0 0 8px';p.textContent='Belum ada teman. Tambah dengan 👤.';L.append(p)}
+  dms.forEach(g=>L.append(row(g,true)));
+  L.append(h('Grup saya'));
+  if(!mine.length){const p=document.createElement('p');p.style.cssText='padding:4px 14px;color:var(--sub);margin:0 0 8px';p.textContent='Belum ada grup. Buat dengan ➕.';L.append(p)}
+  mine.forEach(g=>L.append(row(g,true)));
+  if(other.length){L.append(h('Temukan grup'));other.forEach(g=>L.append(row(g,false)))}
+}
+
+// ---------- chat ----------
+function open(id){
+  gid=id;msgs=[];if(unM)unM();
+  $('#empty').classList.add('hidden');$('#chat').classList.remove('hidden');$('#app').classList.add('open');
+  renderHead();renderLists();renderChat();
+  unM=db.collection('messages/'+id+'/items').orderBy('ts').limit(200).onSnapshot(s=>{msgs=s.docs.map(d=>({id:d.id,...d.data()}));renderChat()});
+  $('#mi').focus();
+}
+$('#back').onclick=()=>{$('#app').classList.remove('open')};
+function renderHead(){
+  const g=groups.find(x=>x.id===gid);if(!g)return;
+  $('#gAv').textContent=ini(gname(g));const gn=$('#gNm');gn.textContent='';if(g.dm)gn.append(nameEl(peer(g)));else gn.textContent=g.name;$('#gMem').textContent=g.dm?'Chat pribadi':(g.members||[]).join(', ');
+}
+function renderChat(){
+  const box=$('#msgs');if(!gid){return}
+  const near=box.scrollHeight-box.scrollTop-box.clientHeight<120;
+  box.textContent='';
+  msgs.forEach(m=>{
+    const d=document.createElement('div');d.className='m'+(m.from===me?' me':'');
+    if(m.from!==me&&!isDmCur()){const w=document.createElement('div');w.className='who';w.append(nameEl(m.from));d.append(w)}
+    const tx=document.createElement('span');tx.textContent=m.text;
+    const tm=document.createElement('span');tm.className='tm';tm.textContent=hm(m.ts);
+    d.append(tx,tm);box.append(d);
+  });
+  if(near||msgs.length<2)box.scrollTop=box.scrollHeight;
+}
+$('#send').onsubmit=async e=>{
+  e.preventDefault();const i=$('#mi'),t=i.value.trim();if(!t||!gid)return;i.value='';
+  try{await db.collection('messages/'+gid+'/items').add({from:me,text:t,ts:Date.now()})}catch(x){i.value=t}
+};
+
+// ---------- boot ----------
+(async()=>{
+  try{db=window.claude?await claude.use('db'):null}catch(e){db=null}
+  if(!db){$('#ae').textContent='Database belum tersedia. Buka halaman ini lewat akun claude.ai kamu.';return}
+  const saved=store.get('chatku_me');
+  if(saved){try{const s=await db.doc('users/'+saved).get();if(s.exists)enter(saved)}catch(e){}}
+})();
+</script>
+</body>
+</html>
