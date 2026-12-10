@@ -87,6 +87,9 @@ h1{margin:4px 0 2px;text-align:center;font-size:24px;color:var(--brand)}
 .pbody p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
 textarea{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;width:100%;resize:none;outline:none}
 textarea:focus{border-color:var(--brand)}
+#toast{position:fixed;top:calc(12px + env(safe-area-inset-top,0px));right:12px;max-width:min(320px,calc(100% - 24px));background:var(--panel);color:var(--text);border-left:4px solid var(--brand);border-radius:10px;padding:10px 14px;box-shadow:0 6px 24px rgba(0,0,0,.25);z-index:60;cursor:pointer;display:grid;gap:2px}
+#toast span{color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ub{background:var(--brand);color:#fff;border-radius:999px;font-size:12px;font-weight:700;min-width:22px;height:22px;display:grid;place-items:center;padding:0 6px;flex:none}
 </style>
 </head>
 <body>
@@ -111,6 +114,7 @@ textarea:focus{border-color:var(--brand)}
     <div class="me">
       <div class="av" id="meAv"></div>
       <div class="nm" id="meNm"></div>
+      <button class="ib" id="bBell" title="Notifikasi">🔔</button>
       <button class="ib" id="bPro" title="Profil saya">🙍</button>
       <button class="ib" id="bFr" title="Tambah teman">👤</button>
       <button class="ib" id="bNew" title="Buat grup">➕</button>
@@ -146,6 +150,7 @@ textarea:focus{border-color:var(--brand)}
   </section>
 </div>
 
+<div id="toast" class="hidden"></div>
 <div id="pm" class="mod hidden">
   <div class="pc">
     <div class="pb" id="pBan">
@@ -205,10 +210,10 @@ $('#af').onsubmit=async e=>{
 };
 
 function enter(u){
-  me=u;$('#auth').classList.add('hidden');$('#app').classList.remove('hidden');
+  me=u;loadRead();$('#auth').classList.add('hidden');$('#app').classList.remove('hidden');
   $('#meAv').textContent=ini(u);renderMe();
   db.collection('users').onSnapshot(s=>{users={};s.docs.forEach(d=>{const x=d.data();users[d.id]={verified:!!x.verified,bio:String(x.bio||'').slice(0,120),avatar:safeImg(x.avatar),banner:safeImg(x.banner)}});renderMe();renderLists();renderHead();renderChat();if(pmUser)renderProfile(false)});
-  db.collection('groups').onSnapshot(s=>{groups=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.ts||0)-(a.ts||0));renderLists();renderHead()});
+  db.collection('groups').onSnapshot(s=>{groups=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.ts||0)-(a.ts||0));renderLists();renderHead();syncSubs()});
 }
 function renderMe(){const n=$('#meNm');n.textContent='';n.append(nameEl(me));setAv($('#meAv'),me);
   const v=verified(me);$('#vTxt').textContent=v?'Akunmu sudah memiliki centang biru.':'Centang biru menandai akun terverifikasi di samping namamu di semua grup. Ini versi simulasi tanpa pembayaran.';
@@ -244,7 +249,7 @@ function row(g,joined){
   const r=document.createElement('div');r.className='row'+(g.id===gid?' on':'');
   const a=document.createElement('div');a.className='av';if(g.dm)setAv(a,peer(g));else a.textContent=ini(g.name);
   const t=document.createElement('div');t.className='t';const b=document.createElement('b');if(g.dm)b.append(nameEl(peer(g)));else b.textContent=g.name;const s=document.createElement('small');s.textContent=g.dm?'Chat pribadi':(g.members||[]).length+' anggota';t.append(b,s);
-  r.append(a,t);
+  r.append(a,t);const un=unreadOf(g.id);if(joined&&un){const bd=document.createElement('span');bd.className='ub';bd.textContent=un>99?'99+':un;r.append(bd)}
   if(joined)r.onclick=()=>open(g.id);
   else{const j=document.createElement('button');j.className='btn sm';j.textContent='Gabung';j.onclick=async e=>{e.stopPropagation();try{await db.doc('groups/'+g.id).update({members:[...(g.members||[]),me]});open(g.id)}catch(x){}};r.append(j)}
   return r;
@@ -264,7 +269,7 @@ function renderLists(){
 
 // ---------- chat ----------
 function open(id){
-  gid=id;msgs=[];if(unM)unM();
+  gid=id;msgs=[];if(unM)unM();markRead(id);
   $('#empty').classList.add('hidden');$('#chat').classList.remove('hidden');$('#app').classList.add('open');
   renderHead();renderLists();renderChat();
   unM=db.collection('messages/'+id+'/items').orderBy('ts').limit(200).onSnapshot(s=>{msgs=s.docs.map(d=>({id:d.id,...d.data()}));renderChat()});
@@ -289,7 +294,7 @@ function renderChat(){
   if(near||msgs.length<2)box.scrollTop=box.scrollHeight;
 }
 $('#send').onsubmit=async e=>{
-  e.preventDefault();const i=$('#mi'),t=i.value.trim();if(!t||!gid)return;i.value='';
+  e.preventDefault();const i=$('#mi'),t=i.value.trim();if(!t||!gid)return;i.value='';askPerm();
   try{await db.collection('messages/'+gid+'/items').add({from:me,text:t,ts:Date.now()})}catch(x){i.value=t}
 };
 
@@ -334,6 +339,47 @@ $('#pSave').onclick=async()=>{
   try{await db.doc('users/'+me).update({bio:$('#pBioIn').value.trim().slice(0,120)});er.textContent='Bio tersimpan \u2713'}catch(e){er.textContent='Gagal menyimpan bio.'}
 };
 $('#pChat').onclick=async()=>{const u=pmUser;closeProfile();try{await openDm(u)}catch(e){}};
+
+// ---------- notifikasi ----------
+let lastRead={},subs={},track={},notifOn=store.get('chatku_notif')!=='off',ac=null,toastT=null;
+const lrKey=()=>'chatku_read_'+me;
+function loadRead(){try{lastRead=JSON.parse(store.get(lrKey())||'{}')}catch(e){lastRead={}}}
+function saveRead(){store.set(lrKey(),JSON.stringify(lastRead))}
+function unreadOf(id){const t=track[id];if(!t)return 0;const lr=lastRead[id]||0;return t.msgs.filter(m=>m.from!==me&&m.ts>lr).length}
+function updTitle(){const n=Object.keys(track).reduce((a,id)=>a+unreadOf(id),0);document.title=n?'('+n+') ChatKu':'ChatKu'}
+function markRead(id){const t=track[id],ts=t&&t.msgs.length?Math.max(...t.msgs.map(m=>m.ts||0)):Date.now();lastRead[id]=Math.max(lastRead[id]||0,ts);saveRead();updTitle();renderLists()}
+function askPerm(){if(notifOn&&'Notification' in window&&Notification.permission==='default'){try{Notification.requestPermission()}catch(e){}}}
+function beep(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.connect(g);g.connect(ac.destination);o.frequency.value=880;g.gain.setValueAtTime(.08,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+.25);o.start();o.stop(ac.currentTime+.25)}catch(e){}}
+function toast(title,text,id){const t=$('#toast');t.textContent='';const b=document.createElement('b'),p=document.createElement('span');b.textContent=title;p.textContent=text;t.append(b,p);t.classList.remove('hidden');t.onclick=()=>{t.classList.add('hidden');open(id)};clearTimeout(toastT);toastT=setTimeout(()=>t.classList.add('hidden'),4500)}
+function notify(id,m){
+  if(!notifOn)return;
+  const g=groups.find(x=>x.id===id);if(!g)return;
+  const title=g.dm?m.from:m.from+' \u2022 '+g.name,text=String(m.text||'').slice(0,100);
+  beep();
+  if(document.hidden){
+    if('Notification' in window&&Notification.permission==='granted'){try{const n=new Notification(title,{body:text,tag:id});n.onclick=()=>{window.focus();open(id);n.close()}}catch(e){}}
+  }else toast(title,text,id);
+}
+function syncSubs(){
+  const mine=groups.filter(g=>(g.members||[]).includes(me)).map(g=>g.id);
+  Object.keys(subs).forEach(id=>{if(!mine.includes(id)){subs[id]();delete subs[id];delete track[id]}});
+  mine.forEach(id=>{
+    if(subs[id])return;
+    const g=groups.find(x=>x.id===id);
+    if(lastRead[id]==null){lastRead[id]=g.dm?(g.ts||Date.now())-1:Date.now();saveRead()}
+    const t=track[id]={msgs:[],ready:false};
+    subs[id]=db.collection('messages/'+id+'/items').orderBy('ts','desc').limit(50).onSnapshot(sn=>{
+      t.msgs=sn.docs.map(d=>d.data());
+      if(t.ready){sn.docChanges().forEach(c=>{if(c.type==='added'){const m=c.doc.data();if(m.from!==me&&!(id===gid&&!document.hidden))notify(id,m)}})}
+      t.ready=true;
+      if(id===gid&&!document.hidden)markRead(id);else{updTitle();renderLists()}
+    });
+  });
+}
+function renderBell(){$('#bBell').textContent=notifOn?'🔔':'🔕'}
+$('#bBell').onclick=()=>{notifOn=!notifOn;store.set('chatku_notif',notifOn?'on':'off');renderBell();askPerm()};
+renderBell();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&gid)markRead(gid)});
 
 // ---------- boot ----------
 (async()=>{
