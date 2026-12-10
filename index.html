@@ -103,6 +103,7 @@ textarea:focus{border-color:var(--brand)}
 .mem .acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .btn.dng{background:transparent;color:#e5484d;border:1px solid #e5484d}
 .gadd{display:flex;gap:8px;margin-top:4px}
+select{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:11px 12px;width:100%;outline:none}
 </style>
 </head>
 <body>
@@ -136,6 +137,8 @@ textarea:focus{border-color:var(--brand)}
     </div>
     <div class="panel hidden" id="pNew">
       <input id="gn" placeholder="Nama grup baru" maxlength="40">
+      <select id="gVis"><option value="pub">Publik - bisa ditemukan semua orang</option><option value="priv">Privat - hanya lewat undangan admin</option></select>
+      <p class="err" id="gnErr"></p>
       <button class="btn sm" id="gc">Buat grup</button>
     </div>
     <div class="panel hidden" id="pFr">
@@ -173,6 +176,7 @@ textarea:focus{border-color:var(--brand)}
       <small id="gmCount"></small>
       <p id="gmDesc"></p>
       <textarea id="gmDescIn" class="hidden" rows="2" maxlength="120" placeholder="Deskripsi grup (maks. 120 karakter)"></textarea>
+      <select id="gmVis" class="hidden"><option value="pub">Publik - bisa ditemukan semua orang</option><option value="priv">Privat - hanya lewat undangan admin</option></select>
       <button class="btn sm hidden" id="gmSave">Simpan pengaturan</button>
       <div class="sec" style="padding:8px 0 0">Anggota</div>
       <div id="gmList"></div>
@@ -273,15 +277,15 @@ $('#fa').onclick=async()=>{
 };
 $('#vBtn').onclick=async()=>{try{await db.doc('users/'+me).update({verified:!verified(me)})}catch(e){}};
 $('#gc').onclick=async()=>{
-  const n=$('#gn').value.trim();if(!n)return;
-  try{const r=await db.collection('groups').add({name:n,members:[me],admins:[me],createdBy:me,ts:Date.now()});$('#gn').value='';$('#pNew').classList.add('hidden');open(r.id)}catch(e){}
+  const n=$('#gn').value.trim(),ge=$('#gnErr');ge.textContent='';if(!n)return;if(nameTaken(n)){ge.textContent='Nama grup sudah dipakai, pilih nama lain.';return}
+  try{const r=await db.collection('groups').add({name:n,members:[me],admins:[me],createdBy:me,founder:me,public:$('#gVis').value==='pub',ts:Date.now()});$('#gn').value='';$('#pNew').classList.add('hidden');open(r.id)}catch(e){}
 };
 
 // ---------- lists ----------
 function row(g,joined){
   const r=document.createElement('div');r.className='row'+(g.id===gid?' on':'');
   const a=document.createElement('div');a.className='av';setGAv(a,g);
-  const t=document.createElement('div');t.className='t';const b=document.createElement('b');if(g.dm)b.append(nameEl(peer(g)));else b.textContent=g.name;const s=document.createElement('small');s.textContent=g.dm?'Chat pribadi':(g.members||[]).length+' anggota';t.append(b,s);
+  const t=document.createElement('div');t.className='t';const b=document.createElement('b');b.append(g.dm?nameEl(peer(g)):gNameEl(g));const s=document.createElement('small');s.textContent=g.dm?'Chat pribadi':(g.members||[]).length+' anggota'+(g.public===false?' • Privat':'');t.append(b,s);
   r.append(a,t);const un=unreadOf(g.id);if(joined&&un){const bd=document.createElement('span');bd.className='ub';bd.textContent=un>99?'99+':un;r.append(bd)}
   if(joined)r.onclick=()=>open(g.id);
   else{const j=document.createElement('button');j.className='btn sm';j.textContent='Gabung';j.onclick=async e=>{e.stopPropagation();try{await db.doc('groups/'+g.id).update({members:[...(g.members||[]),me]});open(g.id)}catch(x){}};r.append(j)}
@@ -289,7 +293,7 @@ function row(g,joined){
 }
 function renderLists(){
   const L=$('#lists');L.textContent='';
-  const mine=groups.filter(g=>!g.dm&&(g.members||[]).includes(me)),other=groups.filter(g=>!g.dm&&!(g.members||[]).includes(me)),dms=groups.filter(g=>g.dm&&(g.members||[]).includes(me));
+  const mine=groups.filter(g=>!g.dm&&(g.members||[]).includes(me)),other=groups.filter(g=>!g.dm&&g.public!==false&&!(g.members||[]).includes(me)),dms=groups.filter(g=>g.dm&&(g.members||[]).includes(me));
   const h=(t)=>{const d=document.createElement('div');d.className='sec';d.textContent=t;return d};
   L.append(h('Teman'));
   if(!dms.length){const p=document.createElement('p');p.style.cssText='padding:4px 14px;color:var(--sub);margin:0 0 8px';p.textContent='Belum ada teman. Tambah dengan 👤.';L.append(p)}
@@ -311,7 +315,7 @@ function open(id){
 $('#back').onclick=()=>{$('#app').classList.remove('open')};
 function renderHead(){
   const g=groups.find(x=>x.id===gid);if(!g)return;
-  setGAv($('#gAv'),g);const gn=$('#gNm');gn.textContent='';if(g.dm)gn.append(nameEl(peer(g)));else gn.textContent=g.name;$('#gMem').textContent=g.dm?'Chat pribadi':(g.members||[]).join(', ');
+  setGAv($('#gAv'),g);const gn=$('#gNm');gn.textContent='';gn.append(g.dm?nameEl(peer(g)):gNameEl(g));$('#gMem').textContent=g.dm?'Chat pribadi':(g.members||[]).join(', ');
 }
 function renderChat(){
   const box=$('#msgs');if(!gid){return}
@@ -381,6 +385,10 @@ $('#pChat').onclick=async()=>{const u=pmUser;closeProfile();try{await openDm(u)}
 
 // ---------- kelola grup ----------
 let gmId=null;
+function founderOf(g){return g.founder||g.createdBy}
+function gNameEl(g){const sp=document.createElement('span');sp.append(g.name);if(founderOf(g)===OWNER){const v=document.createElement('span');v.className='vb';v.innerHTML=BADGE;sp.append(v)}return sp}
+function normName(x){return String(x||'').trim().toLowerCase().replace(/\s+/g,' ')}
+function nameTaken(name,exceptId){const n=normName(name);return groups.some(g=>!g.dm&&g.id!==exceptId&&normName(g.name)===n&&(me===OWNER||founderOf(g)===OWNER))}
 const adminsOf=g=>g.admins&&g.admins.length?g.admins:[g.createdBy];
 function setGAv(el,g){if(g.dm)return setAv(el,peer(g));const im=safeImg(g.avatar);el.textContent='';el.style.backgroundImage=im?'url('+im+')':'';if(!im)el.textContent=ini(g.name)}
 function openGroupInfo(id){gmId=id;$('#gmErr').textContent='';$('#gm').classList.remove('hidden');renderGroupInfo(true)}
@@ -391,13 +399,13 @@ function renderGroupInfo(first){
   const g=groups.find(x=>x.id===gmId);if(!g){closeGroupInfo();return}
   const adm=adminsOf(g),iAdm=adm.includes(me),owner=g.createdBy===me,mem=g.members||[];
   setGAv($('#gmAv'),g);
-  $('#gmNm').textContent=g.name;$('#gmNm').classList.toggle('hidden',iAdm);
+  $('#gmNm').textContent='';$('#gmNm').append(gNameEl(g));$('#gmNm').classList.toggle('hidden',iAdm);
   $('#gmName').classList.toggle('hidden',!iAdm);
   $('#gmDesc').textContent=g.desc||'Belum ada deskripsi.';$('#gmDesc').classList.toggle('hidden',iAdm);
-  $('#gmDescIn').classList.toggle('hidden',!iAdm);
-  if(iAdm&&first){$('#gmName').value=g.name;$('#gmDescIn').value=g.desc||''}
+  $('#gmDescIn').classList.toggle('hidden',!iAdm);$('#gmVis').classList.toggle('hidden',!iAdm);
+  if(iAdm&&first){$('#gmName').value=g.name;$('#gmDescIn').value=g.desc||'';$('#gmVis').value=g.public===false?'priv':'pub'}
   ['gmSave','gmAvBtn','gmAdd'].forEach(i=>$('#'+i).classList.toggle('hidden',!iAdm));
-  $('#gmCount').textContent=mem.length+' anggota \u2022 '+(iAdm?'kamu admin':'kamu anggota');
+  $('#gmCount').textContent=mem.length+' anggota \u2022 '+(iAdm?'kamu admin':'kamu anggota')+' \u2022 '+(g.public===false?'Privat':'Publik');
   const L=$('#gmList');L.textContent='';
   mem.slice().sort((a,b)=>(adm.includes(b)?1:0)-(adm.includes(a)?1:0)).forEach(u=>{
     const r=document.createElement('div');r.className='mem';
@@ -419,7 +427,7 @@ function renderGroupInfo(first){
 }
 $('#gX').onclick=closeGroupInfo;
 $('#gm').onclick=e=>{if(e.target.id==='gm')closeGroupInfo()};
-$('#gmSave').onclick=()=>{const n=$('#gmName').value.trim();if(!n){$('#gmErr').textContent='Nama grup tidak boleh kosong.';return}gUpdate({name:n,desc:$('#gmDescIn').value.trim().slice(0,120)},'Tersimpan \u2713')};
+$('#gmSave').onclick=()=>{const n=$('#gmName').value.trim();if(!n){$('#gmErr').textContent='Nama grup tidak boleh kosong.';return}if(nameTaken(n,gmId)){$('#gmErr').textContent='Nama grup sudah dipakai, pilih nama lain.';return}gUpdate({name:n,public:$('#gmVis').value==='pub',desc:$('#gmDescIn').value.trim().slice(0,120)},'Tersimpan \u2713')};
 $('#gmAvBtn').onclick=()=>$('#fGav').click();
 $('#fGav').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{await gUpdate({avatar:await resize(f,256,256)})}catch(x){$('#gmErr').textContent='Gagal mengunggah gambar.'}};
 $('#gmAddBtn').onclick=async()=>{
