@@ -144,7 +144,7 @@ select{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(
     <div class="panel hidden" id="pFr">
       <input id="fu" placeholder="Username teman" autocapitalize="none" maxlength="20">
       <p class="err" id="fe"></p>
-      <button class="btn sm" id="fa">Tambah &amp; chat</button>
+      <button class="btn sm" id="fa">Kirim permintaan</button>
     </div>
     <div class="panel hidden" id="pVer">
       <p id="vTxt"></p>
@@ -180,7 +180,7 @@ select{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(
       <button class="btn sm hidden" id="gmSave">Simpan pengaturan</button>
       <div class="sec" style="padding:8px 0 0">Anggota</div>
       <div id="gmList"></div>
-      <div class="gadd hidden" id="gmAdd"><input id="gmUser" placeholder="Username yang ditambahkan" autocapitalize="none"><button class="btn sm" id="gmAddBtn">Tambah</button></div>
+      <div class="gadd hidden" id="gmAdd"><input id="gmUser" placeholder="Username yang diundang" autocapitalize="none"><button class="btn sm" id="gmAddBtn">Undang</button></div>
       <p class="err" id="gmErr"></p>
       <button class="btn dng" id="gmLeave">Keluar grup</button>
     </div>
@@ -250,6 +250,7 @@ function enter(u){
   me=u;loadRead();$('#auth').classList.add('hidden');$('#app').classList.remove('hidden');
   $('#meAv').textContent=ini(u);renderMe();
   db.collection('users').onSnapshot(s=>{users={};s.docs.forEach(d=>{const x=d.data();users[d.id]={verified:!!x.verified,bio:String(x.bio||'').slice(0,120),avatar:safeImg(x.avatar),banner:safeImg(x.banner)}});renderMe();renderLists();renderHead();renderChat();if(pmUser)renderProfile(false);if(gmId)renderGroupInfo(false)});
+  startReqs();
   db.collection('groups').onSnapshot(s=>{groups=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.ts||0)-(a.ts||0));renderLists();renderHead();syncSubs();if(gmId)renderGroupInfo(false)});
 }
 function renderMe(){const n=$('#meNm');n.textContent='';n.append(nameEl(me));setAv($('#meAv'),me);
@@ -266,14 +267,7 @@ $('#bFr').onclick=()=>{tog('pFr');$('#fu').focus()};
 $('#fa').onclick=async()=>{
   const u=$('#fu').value.trim().toLowerCase(),er=$('#fe');er.textContent='';
   if(!u)return;
-  if(u===me){er.textContent='Itu username kamu sendiri.';return}
-  try{
-    const s=await db.doc('users/'+u).get();
-    if(!s.exists){er.textContent='Username tidak ditemukan.';return}
-    const id='dm_'+[me,u].sort().join('_'),r=db.doc('groups/'+id),e=await r.get();
-    if(!e.exists)await r.set({dm:true,members:[me,u],createdBy:me,ts:Date.now()});
-    $('#fu').value='';$('#pFr').classList.add('hidden');open(id);
-  }catch(x){er.textContent='Gagal menambah teman, coba lagi.'}
+  try{er.textContent=await sendReq('friend',u);$('#fu').value=''}catch(x){er.textContent='Gagal mengirim permintaan, coba lagi.'}
 };
 $('#vBtn').onclick=async()=>{try{await db.doc('users/'+me).update({verified:!verified(me)})}catch(e){}};
 $('#gc').onclick=async()=>{
@@ -295,6 +289,7 @@ function renderLists(){
   const L=$('#lists');L.textContent='';
   const mine=groups.filter(g=>!g.dm&&(g.members||[]).includes(me)),other=groups.filter(g=>!g.dm&&g.public!==false&&!(g.members||[]).includes(me)),dms=groups.filter(g=>g.dm&&(g.members||[]).includes(me));
   const h=(t)=>{const d=document.createElement('div');d.className='sec';d.textContent=t;return d};
+  if(reqs.length){L.append(h('Permintaan ('+reqs.length+')'));reqs.forEach(r=>L.append(reqRow(r)))}
   L.append(h('Teman'));
   if(!dms.length){const p=document.createElement('p');p.style.cssText='padding:4px 14px;color:var(--sub);margin:0 0 8px';p.textContent='Belum ada teman. Tambah dengan 👤.';L.append(p)}
   dms.forEach(g=>L.append(row(g,true)));
@@ -358,11 +353,11 @@ function renderProfile(first){
   $('#pBioIn').classList.toggle('hidden',!own);
   $('#pSave').classList.toggle('hidden',!own);
   ['pBanBtn','pAvBtn'].forEach(i=>$('#'+i).classList.toggle('hidden',!own));
-  $('#pChat').classList.toggle('hidden',own);
+  $('#pChat').classList.toggle('hidden',own);$('#pChat').textContent=isFriend(u)?'Kirim pesan':'Tambah teman';
   if(own&&first)$('#pBioIn').value=x.bio||'';
 }
 function closeProfile(){pmUser=null;$('#pm').classList.add('hidden')}
-async function openDm(u){const id='dm_'+[me,u].sort().join('_'),r=db.doc('groups/'+id),e=await r.get();if(!e.exists)await r.set({dm:true,members:[me,u],createdBy:me,ts:Date.now()});open(id)}
+async function openDm(u){const id='dm_'+[me,u].sort().join('_');if(groups.some(g=>g.id===id)){open(id);return}toast('Teman',await sendReq('friend',u),null)}
 $('#pX').onclick=closeProfile;
 $('#pm').onclick=e=>{if(e.target.id==='pm')closeProfile()};
 $('#bPro').onclick=()=>openProfile(me);
@@ -433,12 +428,7 @@ $('#fGav').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)
 $('#gmAddBtn').onclick=async()=>{
   const g=groups.find(x=>x.id===gmId),u=$('#gmUser').value.trim().toLowerCase(),er=$('#gmErr');er.textContent='';
   if(!g||!u)return;
-  if((g.members||[]).includes(u)){er.textContent='Dia sudah ada di grup.';return}
-  try{
-    const s=await db.doc('users/'+u).get();
-    if(!s.exists){er.textContent='Username tidak ditemukan.';return}
-    if(await gUpdate({members:[...(g.members||[]),u]}))$('#gmUser').value='';
-  }catch(e){er.textContent='Gagal menambah anggota.'}
+  try{er.textContent=await sendReq('group',u,g);$('#gmUser').value=''}catch(e){er.textContent='Gagal mengirim undangan.'}
 };
 $('#gmLeave').onclick=async()=>{
   const g=groups.find(x=>x.id===gmId);if(!g)return;
@@ -451,6 +441,71 @@ $('#gmLeave').onclick=async()=>{
   }catch(e){$('#gmErr').textContent='Gagal keluar grup.'}
 };
 
+// ---------- permintaan (teman & undangan grup) ----------
+let reqs=[],reqReady=false;
+const isFriend=u=>groups.some(g=>g.id==='dm_'+[me,u].sort().join('_'));
+async function sendReq(type,u,g){
+  if(u===me)return 'Itu username kamu sendiri.';
+  const s=await db.doc('users/'+u).get();
+  if(!s.exists)return 'Username tidak ditemukan.';
+  if(type==='friend'){
+    if(isFriend(u))return 'Kalian sudah berteman.';
+    const rev=await db.doc('requests/f_'+u+'_'+me).get();
+    if(rev.exists){await acceptReq({id:rev.id,...rev.data()});return 'Dia juga sudah meminta berteman, jadi kalian langsung berteman.'}
+    const ref=db.doc('requests/f_'+me+'_'+u);
+    if((await ref.get()).exists)return 'Permintaan sudah dikirim, tunggu persetujuannya.';
+    await ref.set({type:'friend',from:me,to:u,ts:Date.now()});
+    return 'Permintaan pertemanan dikirim ke @'+u+'. Menunggu persetujuan.';
+  }
+  if((g.members||[]).includes(u))return 'Dia sudah ada di grup.';
+  const ref=db.doc('requests/g_'+g.id+'_'+u);
+  if((await ref.get()).exists)return 'Undangan sudah dikirim, tunggu persetujuannya.';
+  await ref.set({type:'group',from:me,to:u,gid:g.id,gname:g.name,ts:Date.now()});
+  return 'Undangan grup dikirim ke @'+u+'. Menunggu persetujuan.';
+}
+async function acceptReq(r){
+  try{
+    if(r.type==='friend'){
+      const id='dm_'+[r.from,r.to].sort().join('_'),ref=db.doc('groups/'+id);
+      if(!(await ref.get()).exists)await ref.set({dm:true,members:[r.from,r.to],createdBy:r.from,ts:Date.now()});
+      await db.doc('requests/'+r.id).delete();
+      open(id);
+    }else{
+      const gr=db.doc('groups/'+r.gid),gs=await gr.get();
+      if(gs.exists)await gr.update({members:firebase.firestore.FieldValue.arrayUnion(r.to)});
+      await db.doc('requests/'+r.id).delete();
+      if(gs.exists)open(r.gid);
+    }
+  }catch(e){toast('Gagal','Coba lagi sebentar lagi.',null)}
+}
+async function declineReq(r){try{await db.doc('requests/'+r.id).delete()}catch(e){}}
+function reqRow(r){
+  const d=document.createElement('div');d.className='row';d.style.cursor='default';
+  const a=document.createElement('div');a.className='av';setAv(a,r.from);a.onclick=()=>openProfile(r.from);
+  const t=document.createElement('div');t.className='t';
+  const b=document.createElement('b');b.append(nameEl(r.from));
+  const sm=document.createElement('small');sm.textContent=r.type==='friend'?'ingin berteman denganmu':'mengundangmu ke grup '+r.gname;
+  t.append(b,sm);
+  const ac=document.createElement('div');ac.style.cssText='display:flex;gap:6px';
+  ac.append(mbtn('Terima','',()=>acceptReq(r)),mbtn('Tolak','ghost',()=>declineReq(r)));
+  d.append(a,t,ac);return d;
+}
+function notifyReq(r){
+  if(!notifOn)return;
+  const title=r.type==='friend'?'Permintaan pertemanan':'Undangan grup',text=r.type==='friend'?'@'+r.from+' ingin berteman denganmu':'@'+r.from+' mengundangmu ke grup '+r.gname;
+  beep();
+  if(document.hidden){if('Notification' in window&&Notification.permission==='granted'){try{new Notification(title,{body:text,tag:'req'})}catch(e){}}}
+  else toast(title,text,null);
+}
+function startReqs(){
+  db.collection('requests').where('to','==',me).onSnapshot(sn=>{
+    const first=!reqReady;reqReady=true;
+    reqs=sn.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.ts||0)-(a.ts||0));
+    if(!first)sn.docChanges().forEach(c=>{if(c.type==='added')notifyReq(c.doc.data())});
+    renderLists();
+  });
+}
+
 // ---------- notifikasi ----------
 let lastRead={},subs={},track={},notifOn=store.get('chatku_notif')!=='off',ac=null,toastT=null;
 const lrKey=()=>'chatku_read_'+me;
@@ -461,7 +516,7 @@ function updTitle(){const n=Object.keys(track).reduce((a,id)=>a+unreadOf(id),0);
 function markRead(id){const t=track[id],ts=t&&t.msgs.length?Math.max(...t.msgs.map(m=>m.ts||0)):Date.now();lastRead[id]=Math.max(lastRead[id]||0,ts);saveRead();updTitle();renderLists()}
 function askPerm(){if(notifOn&&'Notification' in window&&Notification.permission==='default'){try{Notification.requestPermission()}catch(e){}}}
 function beep(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.connect(g);g.connect(ac.destination);o.frequency.value=880;g.gain.setValueAtTime(.08,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+.25);o.start();o.stop(ac.currentTime+.25)}catch(e){}}
-function toast(title,text,id){const t=$('#toast');t.textContent='';const b=document.createElement('b'),p=document.createElement('span');b.textContent=title;p.textContent=text;t.append(b,p);t.classList.remove('hidden');t.onclick=()=>{t.classList.add('hidden');open(id)};clearTimeout(toastT);toastT=setTimeout(()=>t.classList.add('hidden'),4500)}
+function toast(title,text,id){const t=$('#toast');t.textContent='';const b=document.createElement('b'),p=document.createElement('span');b.textContent=title;p.textContent=text;t.append(b,p);t.classList.remove('hidden');t.onclick=()=>{t.classList.add('hidden');if(id)open(id)};clearTimeout(toastT);toastT=setTimeout(()=>t.classList.add('hidden'),4500)}
 function notify(id,m){
   if(!notifOn)return;
   const g=groups.find(x=>x.id===id);if(!g)return;
