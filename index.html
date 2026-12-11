@@ -259,9 +259,12 @@ mark{background:#ffe066;color:#111;border-radius:3px;padding:0 2px}
 </div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
 <script>
 // ISI DENGAN KONFIGURASI DARI FIREBASE (Project settings > Your apps > Web app)
-const firebaseConfig={apiKey:"AIzaSyAcQoWYFj_-p9P8yclovHwTATmDvwZC9F4",authDomain:"chatku-fc77e.firebaseapp.com",projectId:"chatku-fc77e",appId:"1:912569028963:web:31271813eb23260bd58356"};
+const firebaseConfig={apiKey:"AIzaSyAcQoWYFj_-p9P8yclovHwTATmDvwZC9F4",authDomain:"chatku-fc77e.firebaseapp.com",projectId:"chatku-fc77e",appId:"1:912569028963:web:31271813eb23260bd58356",messagingSenderId:"912569028963"};
+// ISI dengan Web Push key pair dari Firebase (Project settings > Cloud Messaging > Web Push certificates)
+const VAPID_KEY="BJBtVX7_Tsnv29TRG3kj0bzUEakOT4Dj7vJaux4qeyYMKxfZTzbDqlojTTk4ale0x7mb8TxvA3OGABEGoN2E51g";
 const $=s=>document.querySelector(s);
 const BADGE='<svg width="16" height="16" viewBox="0 0 24 24" aria-label="Terverifikasi"><circle cx="12" cy="12" r="11" fill="#1d9bf0"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 let db=null,me=null,users={},groups=[],gid=null,unM=null,mode='login',msgs=[];
@@ -299,7 +302,7 @@ function enter(u){
   me=u;loadRead();$('#auth').classList.add('hidden');$('#app').classList.remove('hidden');
   $('#meAv').textContent=ini(u);renderMe();
   db.collection('users').onSnapshot(s=>{users={};s.docs.forEach(d=>{const x=d.data();users[d.id]={verified:!!x.verified,bio:String(x.bio||'').slice(0,120),avatar:safeImg(x.avatar),banner:safeImg(x.banner)}});renderMe();renderLists();renderHead();renderChat();if(pmUser)renderProfile(false);if(gmId)renderGroupInfo(false)});
-  startReqs();startPresence();
+  startReqs();startPresence();registerPush();
   db.collection('groups').onSnapshot(s=>{groups=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.ts||0)-(a.ts||0));renderLists();renderHead();syncSubs();if(gmId)renderGroupInfo(false)});
 }
 function renderMe(){const n=$('#meNm');n.textContent='';n.append(nameEl(me));setAv($('#meAv'),me);
@@ -395,7 +398,7 @@ function renderChat(){
 }
 $('#send').onsubmit=async e=>{
   e.preventDefault();const i=$('#mi'),t=i.value.trim();if(!t||!gid)return;i.value='';askPerm();
-  try{await db.collection('messages/'+gid+'/items').add({from:me,text:t,ts:Date.now()})}catch(x){i.value=t}
+  try{await db.collection('messages/'+gid+'/items').add({from:me,text:t,ts:Date.now()});pushNotify({kind:'msg',gid,from:me,text:t.slice(0,100)})}catch(x){i.value=t}
 };
 
 // ---------- profil ----------
@@ -517,12 +520,14 @@ async function sendReq(type,u,g){
     const ref=db.doc('requests/f_'+me+'_'+u);
     if((await ref.get()).exists)return 'Permintaan sudah dikirim, tunggu persetujuannya.';
     await ref.set({type:'friend',from:me,to:u,ts:Date.now()});
+    pushNotify({kind:'req',type:'friend',from:me,to:u});
     return 'Permintaan pertemanan dikirim ke @'+u+'. Menunggu persetujuan.';
   }
   if((g.members||[]).includes(u))return 'Dia sudah ada di grup.';
   const ref=db.doc('requests/g_'+g.id+'_'+u);
   if((await ref.get()).exists)return 'Undangan sudah dikirim, tunggu persetujuannya.';
   await ref.set({type:'group',from:me,to:u,gid:g.id,gname:g.name,ts:Date.now()});
+  pushNotify({kind:'req',type:'group',from:me,to:u,gid:g.id});
   return 'Undangan grup dikirim ke @'+u+'. Menunggu persetujuan.';
 }
 async function acceptReq(r){
@@ -556,7 +561,7 @@ function notifyReq(r){
   if(!notifOn)return;
   const title=r.type==='friend'?'Permintaan pertemanan':'Undangan grup',text=r.type==='friend'?'@'+r.from+' ingin berteman denganmu':'@'+r.from+' mengundangmu ke grup '+r.gname;
   beep();
-  if(document.hidden){if('Notification' in window&&Notification.permission==='granted'){try{new Notification(title,{body:text,tag:'req'})}catch(e){}}}
+  if(document.hidden){if(!pushOn&&'Notification' in window&&Notification.permission==='granted'){try{new Notification(title,{body:text,tag:'req'})}catch(e){}}}
   else toast(title,text,null);
 }
 function startReqs(){
@@ -634,11 +639,24 @@ async function sendAtt(file){
     const id=rid();
     await db.doc('attachments/'+id).set({data,gid,from:me,ts:Date.now()});
     await db.collection('messages/'+gid+'/items').add({from:me,text:'',type,att:id,name:file.name.slice(0,80),size:file.size,ts:Date.now()});
+    pushNotify({kind:'msg',gid,from:me,text:type==='image'?'Mengirim foto':'Mengirim file'});
   }catch(e){toast('Gagal','Lampiran tidak terkirim.',null)}
   finally{i.placeholder=old}
 }
 $('#bAtt').onclick=()=>$('#fAtt').click();
 $('#fAtt').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)sendAtt(f)};
+
+// ---------- push saat aplikasi ditutup ----------
+let pushOn=false;
+async function registerPush(){
+  try{
+    if(!notifOn||VAPID_KEY.startsWith('ISI')||!('serviceWorker' in navigator)||!('Notification' in window)||Notification.permission!=='granted')return;
+    const reg=await navigator.serviceWorker.register('/firebase-messaging-sw.js');
+    const tok=await firebase.messaging().getToken({vapidKey:VAPID_KEY,serviceWorkerRegistration:reg});
+    if(tok){await db.doc('tokens/'+me).set({list:firebase.firestore.FieldValue.arrayUnion(tok),t:Date.now()},{merge:true});pushOn=true}
+  }catch(e){}
+}
+function pushNotify(p){try{fetch('/api/notify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(p)}).catch(()=>{})}catch(e){}}
 
 // ---------- notifikasi ----------
 let lastRead={},subs={},track={},notifOn=store.get('chatku_notif')!=='off',ac=null,toastT=null;
@@ -648,7 +666,7 @@ function saveRead(){store.set(lrKey(),JSON.stringify(lastRead))}
 function unreadOf(id){const t=track[id];if(!t)return 0;const lr=lastRead[id]||0;return t.msgs.filter(m=>m.from!==me&&m.ts>lr).length}
 function updTitle(){const n=Object.keys(track).reduce((a,id)=>a+unreadOf(id),0);document.title=n?'('+n+') ChatKu':'ChatKu'}
 function markRead(id){const t=track[id],ts=t&&t.msgs.length?Math.max(...t.msgs.map(m=>m.ts||0)):Date.now();lastRead[id]=Math.max(lastRead[id]||0,ts);saveRead();updTitle();renderLists()}
-function askPerm(){if(notifOn&&'Notification' in window&&Notification.permission==='default'){try{Notification.requestPermission()}catch(e){}}}
+function askPerm(){if(notifOn&&'Notification' in window&&Notification.permission==='default'){try{Notification.requestPermission().then(registerPush)}catch(e){}}}
 function beep(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.connect(g);g.connect(ac.destination);o.frequency.value=880;g.gain.setValueAtTime(.08,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+.25);o.start();o.stop(ac.currentTime+.25)}catch(e){}}
 function toast(title,text,id){const t=$('#toast');t.textContent='';const b=document.createElement('b'),p=document.createElement('span');b.textContent=title;p.textContent=text;t.append(b,p);t.classList.remove('hidden');t.onclick=()=>{t.classList.add('hidden');if(id)open(id)};clearTimeout(toastT);toastT=setTimeout(()=>t.classList.add('hidden'),4500)}
 function notify(id,m){
@@ -657,7 +675,7 @@ function notify(id,m){
   const title=g.dm?m.from:m.from+' \u2022 '+g.name,text=m.type==='image'?'Mengirim foto':m.type==='file'?'Mengirim file':String(m.text||'').slice(0,100);
   beep();
   if(document.hidden){
-    if('Notification' in window&&Notification.permission==='granted'){try{const n=new Notification(title,{body:text,tag:id});n.onclick=()=>{window.focus();open(id);n.close()}}catch(e){}}
+    if(!pushOn&&'Notification' in window&&Notification.permission==='granted'){try{const n=new Notification(title,{body:text,tag:id});n.onclick=()=>{window.focus();open(id);n.close()}}catch(e){}}
   }else toast(title,text,id);
 }
 function syncSubs(){
@@ -677,7 +695,7 @@ function syncSubs(){
   });
 }
 function renderBell(){$('#bBell').textContent=notifOn?'Notifikasi: Aktif (klik untuk mematikan)':'Notifikasi: Mati (klik untuk mengaktifkan)'}
-$('#bBell').onclick=()=>{notifOn=!notifOn;store.set('chatku_notif',notifOn?'on':'off');renderBell();askPerm()};
+$('#bBell').onclick=()=>{notifOn=!notifOn;store.set('chatku_notif',notifOn?'on':'off');renderBell();askPerm();if(notifOn)registerPush();else{pushOn=false;db.doc('tokens/'+me).delete().catch(()=>{})}};
 renderBell();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&gid)markRead(gid)});
 
