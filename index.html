@@ -104,6 +104,33 @@ textarea:focus{border-color:var(--brand)}
 .btn.dng{background:transparent;color:#e5484d;border:1px solid #e5484d}
 .gadd{display:flex;gap:8px;margin-top:4px}
 select{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:11px 12px;width:100%;outline:none}
+
+/* liquid glass */
+:root{--bg:rgba(255,255,255,.28);--panel:rgba(255,255,255,.34);--line:rgba(255,255,255,.6);--in:rgba(255,255,255,.66);--out:rgba(0,168,132,.62);--chat:transparent;--text:#0f1b22;--sub:#4b5d68;--g1:#7cf2d0;--g2:#7aa8ff;--g3:#ffa3d7;--gb:linear-gradient(135deg,#eaf8ff,#f4edff)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:rgba(255,255,255,.07);--panel:rgba(255,255,255,.1);--line:rgba(255,255,255,.17);--in:rgba(255,255,255,.13);--out:rgba(0,168,132,.5);--chat:transparent;--text:#eef4f7;--sub:#9fb2bd;--g1:rgba(0,168,132,.45);--g2:rgba(60,100,255,.4);--g3:rgba(200,60,160,.35);--gb:linear-gradient(135deg,#071016,#150f24)}}
+:root[data-theme="dark"]{--bg:rgba(255,255,255,.07);--panel:rgba(255,255,255,.1);--line:rgba(255,255,255,.17);--in:rgba(255,255,255,.13);--out:rgba(0,168,132,.5);--chat:transparent;--text:#eef4f7;--sub:#9fb2bd;--g1:rgba(0,168,132,.45);--g2:rgba(60,100,255,.4);--g3:rgba(200,60,160,.35);--gb:linear-gradient(135deg,#071016,#150f24)}
+body{background:transparent}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(38% 42% at 12% 18%,var(--g1),transparent 70%),radial-gradient(40% 45% at 88% 12%,var(--g2),transparent 70%),radial-gradient(45% 45% at 72% 92%,var(--g3),transparent 70%),var(--gb)}
+#app{padding:10px;gap:10px}
+#side,#main{border-radius:22px;overflow:hidden;border:1px solid var(--line)}
+#side,#head,#send,#sbar,#roNote,.me,.card,.pc,#toast,.panel,#main{-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%)}
+#side{background:var(--panel)}
+#main{background:rgba(255,255,255,.1)}
+.me,#head,#send,#sbar,#roNote,.panel{background:var(--bg)}
+.card,.pc,#toast{background:var(--panel);border:1px solid var(--line);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 18px 50px rgba(30,40,90,.25)}
+.m{-webkit-backdrop-filter:blur(14px) saturate(160%);backdrop-filter:blur(14px) saturate(160%);border:1px solid var(--line);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 4px 14px rgba(30,40,90,.12)}
+.btn{box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 4px 14px rgba(0,168,132,.35)}
+input,textarea,select{background:rgba(255,255,255,.22);border:1px solid var(--line)}
+.row:hover,.row.on{background:rgba(255,255,255,.24)}
+.mod{-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+@media (max-width:720px){#app{padding:6px;gap:0}}
+/* fitur baru */
+.av{position:relative}
+.av.on::after{content:"";position:absolute;right:0;bottom:0;width:11px;height:11px;border-radius:50%;background:#34c759;border:2px solid var(--panel)}
+.act{display:flex;gap:6px;margin-top:6px;clear:both}
+mark{background:#ffe066;color:#111;border-radius:3px;padding:0 2px}
+#sbar{padding:8px 12px}
+#roNote{padding:14px;text-align:center;color:var(--sub)}
 </style>
 </head>
 <body>
@@ -137,6 +164,7 @@ select{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(
     </div>
     <div class="panel hidden" id="pNew">
       <input id="gn" placeholder="Nama grup baru" maxlength="40">
+      <select id="gKind"><option value="grp">Grup (semua bisa chat)</option><option value="ch">Channel (hanya admin yang kirim pesan)</option></select>
       <select id="gVis"><option value="pub">Publik - bisa ditemukan semua orang</option><option value="priv">Privat - hanya lewat undangan admin</option></select>
       <p class="err" id="gnErr"></p>
       <button class="btn sm" id="gc">Buat grup</button>
@@ -159,9 +187,12 @@ select{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(
         <button class="ib" id="back">←</button>
         <div class="av" id="gAv"></div>
         <div class="t"><b id="gNm"></b><small id="gMem"></small></div>
+        <button class="ib" id="bSrch" title="Cari pesan">🔍</button>
       </div>
+      <div id="sbar" class="hidden"><input id="sq" placeholder="Cari pesan di chat ini" autocomplete="off"></div>
       <div id="msgs"></div>
       <form id="send"><input id="mi" placeholder="Ketik pesan" autocomplete="off" maxlength="1000"><button class="btn">Kirim</button></form>
+      <div id="roNote" class="hidden">📢 Hanya admin yang bisa mengirim pesan di channel ini</div>
     </div>
   </section>
 </div>
@@ -250,7 +281,7 @@ function enter(u){
   me=u;loadRead();$('#auth').classList.add('hidden');$('#app').classList.remove('hidden');
   $('#meAv').textContent=ini(u);renderMe();
   db.collection('users').onSnapshot(s=>{users={};s.docs.forEach(d=>{const x=d.data();users[d.id]={verified:!!x.verified,bio:String(x.bio||'').slice(0,120),avatar:safeImg(x.avatar),banner:safeImg(x.banner)}});renderMe();renderLists();renderHead();renderChat();if(pmUser)renderProfile(false);if(gmId)renderGroupInfo(false)});
-  startReqs();
+  startReqs();startPresence();
   db.collection('groups').onSnapshot(s=>{groups=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.ts||0)-(a.ts||0));renderLists();renderHead();syncSubs();if(gmId)renderGroupInfo(false)});
 }
 function renderMe(){const n=$('#meNm');n.textContent='';n.append(nameEl(me));setAv($('#meAv'),me);
@@ -272,17 +303,17 @@ $('#fa').onclick=async()=>{
 $('#vBtn').onclick=async()=>{try{await db.doc('users/'+me).update({verified:!verified(me)})}catch(e){}};
 $('#gc').onclick=async()=>{
   const n=$('#gn').value.trim(),ge=$('#gnErr');ge.textContent='';if(!n)return;if(nameTaken(n)){ge.textContent='Nama grup sudah dipakai, pilih nama lain.';return}
-  try{const r=await db.collection('groups').add({name:n,members:[me],admins:[me],createdBy:me,founder:me,public:$('#gVis').value==='pub',ts:Date.now()});$('#gn').value='';$('#pNew').classList.add('hidden');open(r.id)}catch(e){}
+  try{const r=await db.collection('groups').add({name:n,members:[me],admins:[me],createdBy:me,founder:me,public:$('#gVis').value==='pub',channel:$('#gKind').value==='ch',ts:Date.now()});$('#gn').value='';$('#pNew').classList.add('hidden');open(r.id)}catch(e){}
 };
 
 // ---------- lists ----------
 function row(g,joined){
   const r=document.createElement('div');r.className='row'+(g.id===gid?' on':'');
   const a=document.createElement('div');a.className='av';setGAv(a,g);
-  const t=document.createElement('div');t.className='t';const b=document.createElement('b');b.append(g.dm?nameEl(peer(g)):gNameEl(g));const s=document.createElement('small');s.textContent=g.dm?'Chat pribadi':(g.members||[]).length+' anggota'+(g.public===false?' • Privat':'');t.append(b,s);
+  const t=document.createElement('div');t.className='t';const b=document.createElement('b');b.append(g.dm?nameEl(peer(g)):gNameEl(g));const s=document.createElement('small');s.textContent=g.dm?'Chat pribadi':(g.members||[]).length+(g.channel?' pengikut':' anggota')+(g.public===false?' • Privat':'');t.append(b,s);
   r.append(a,t);const un=unreadOf(g.id);if(joined&&un){const bd=document.createElement('span');bd.className='ub';bd.textContent=un>99?'99+':un;r.append(bd)}
   if(joined)r.onclick=()=>open(g.id);
-  else{const j=document.createElement('button');j.className='btn sm';j.textContent='Gabung';j.onclick=async e=>{e.stopPropagation();try{await db.doc('groups/'+g.id).update({members:[...(g.members||[]),me]});open(g.id)}catch(x){}};r.append(j)}
+  else{const j=document.createElement('button');j.className='btn sm';j.textContent=g.channel?'Ikuti':'Gabung';j.onclick=async e=>{e.stopPropagation();try{await db.doc('groups/'+g.id).update({members:[...(g.members||[]),me]});open(g.id)}catch(x){}};r.append(j)}
   return r;
 }
 function renderLists(){
@@ -301,7 +332,7 @@ function renderLists(){
 
 // ---------- chat ----------
 function open(id){
-  gid=id;msgs=[];if(unM)unM();markRead(id);
+  gid=id;msgs=[];if(unM)unM();markRead(id);q='';$('#sbar').classList.add('hidden');$('#sq').value='';typ={};if(unT)unT();unT=db.collection('typing').where('gid','==',id).onSnapshot(sn=>{typ={};sn.docs.forEach(d=>{const x=d.data();if(x.u!==me&&Date.now()-x.t<4000)typ[x.u]=1});renderHead();clearTimeout(tT);tT=setTimeout(()=>{typ={};renderHead()},4200)});
   $('#empty').classList.add('hidden');$('#chat').classList.remove('hidden');$('#app').classList.add('open');
   renderHead();renderLists();renderChat();
   unM=db.collection('messages/'+id+'/items').orderBy('ts').limit(200).onSnapshot(s=>{msgs=s.docs.map(d=>({id:d.id,...d.data()}));renderChat()});
@@ -310,21 +341,33 @@ function open(id){
 $('#back').onclick=()=>{$('#app').classList.remove('open')};
 function renderHead(){
   const g=groups.find(x=>x.id===gid);if(!g)return;
-  setGAv($('#gAv'),g);const gn=$('#gNm');gn.textContent='';gn.append(g.dm?nameEl(peer(g)):gNameEl(g));$('#gMem').textContent=g.dm?'Chat pribadi':(g.members||[]).join(', ');
+  setGAv($('#gAv'),g);const gn=$('#gNm');gn.textContent='';gn.append(g.dm?nameEl(peer(g)):gNameEl(g));const tp=Object.keys(typ);
+  $('#gMem').textContent=tp.length?(g.dm?'sedang mengetik\u2026':tp.join(', ')+' sedang mengetik\u2026'):(g.dm?presTxt(peer(g)):(g.members||[]).length+(g.channel?' pengikut':' anggota'));
+  const ro=!!g.channel&&!adminsOf(g).includes(me);
+  $('#send').classList.toggle('hidden',ro);$('#roNote').classList.toggle('hidden',!ro);
 }
 function renderChat(){
   const box=$('#msgs');if(!gid){return}
   const near=box.scrollHeight-box.scrollTop-box.clientHeight<120;
   box.textContent='';
-  msgs.forEach((m,i)=>{
+  const gc=groups.find(x=>x.id===gid),canAdm=!!(gc&&!gc.dm&&adminsOf(gc).includes(me));
+  const list=q?msgs.filter(m=>!m.deleted&&String(m.text).toLowerCase().includes(q)):msgs;
+  list.forEach((m,i)=>{
     const d=document.createElement('div');d.className='m'+(m.from===me?' me':'');
     if(m.from!==me&&!isDmCur()){const w=document.createElement('div');w.className='who';w.append(nameEl(m.from));w.style.cursor='pointer';w.onclick=()=>openProfile(m.from);d.append(w)}
-    const tx=document.createElement('span');tx.textContent=m.text;
-    const tm=document.createElement('span');tm.className='tm';tm.textContent=hm(m.ts);
+    const tx=document.createElement('span');if(m.deleted){tx.textContent='🚫 Pesan ini dihapus';tx.style.cssText='font-style:italic;opacity:.7'}else if(q)tx.append(hl(m.text));else tx.textContent=m.text;
+    const tm=document.createElement('span');tm.className='tm';tm.textContent=hm(m.ts)+(m.edited&&!m.deleted?' \u2022 diedit':'');
     d.append(tx,tm);
+    if(!m.deleted&&(m.from===me||canAdm)){
+      d.style.cursor='pointer';
+      d.onclick=ev=>{if(ev.target.closest('.act')||ev.target.closest('input'))return;const o=d.querySelector('.act');if(o){o.remove();return}
+        const bar=document.createElement('div');bar.className='act';
+        if(m.from===me)bar.append(mbtn('Edit','ghost',()=>editMsg(m,d)));
+        bar.append(mbtn('Hapus','dng',()=>delMsg(m)));d.append(bar)};
+    }
     if(m.from!==me&&!isDmCur()){
       const r=document.createElement('div');r.className='mr';
-      if(!msgs[i+1]||msgs[i+1].from!==m.from){const av=document.createElement('div');av.className='av sm';setAv(av,m.from);av.onclick=()=>openProfile(m.from);r.append(av)}
+      if(!list[i+1]||list[i+1].from!==m.from){const av=document.createElement('div');av.className='av sm';setAv(av,m.from);av.onclick=()=>openProfile(m.from);r.append(av)}
       else{const sp=document.createElement('div');sp.className='sp';r.append(sp)}
       r.append(d);box.append(r);
     }else box.append(d);
@@ -339,7 +382,7 @@ $('#send').onsubmit=async e=>{
 // ---------- profil ----------
 let pmUser=null;
 const safeImg=v=>typeof v==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(v)?v:'';
-function setAv(el,u){const x=users[u]||{};el.textContent='';el.style.backgroundImage=x.avatar?'url('+x.avatar+')':'';if(!x.avatar)el.textContent=ini(u)}
+function setAv(el,u){const x=users[u]||{};el.dataset.u=u;el.classList.toggle('on',online(u));el.textContent='';el.style.backgroundImage=x.avatar?'url('+x.avatar+')':'';if(!x.avatar)el.textContent=ini(u)}
 function resize(file,w,h){return new Promise((ok,no)=>{const im=new Image(),url=URL.createObjectURL(file);im.onload=()=>{const c=document.createElement('canvas');c.width=w;c.height=h;const r=Math.max(w/im.width,h/im.height),sw=w/r,sh=h/r;c.getContext('2d').drawImage(im,(im.width-sw)/2,(im.height-sh)/2,sw,sh,0,0,w,h);URL.revokeObjectURL(url);ok(c.toDataURL('image/jpeg',0.8))};im.onerror=no;im.src=url})}
 function openProfile(u){pmUser=u;$('#pErr').textContent='';$('#pm').classList.remove('hidden');renderProfile(true)}
 function renderProfile(first){
@@ -381,11 +424,11 @@ $('#pChat').onclick=async()=>{const u=pmUser;closeProfile();try{await openDm(u)}
 // ---------- kelola grup ----------
 let gmId=null;
 function founderOf(g){return g.founder||g.createdBy}
-function gNameEl(g){const sp=document.createElement('span');sp.append(g.name);if(founderOf(g)===OWNER){const v=document.createElement('span');v.className='vb';v.innerHTML=BADGE;sp.append(v)}return sp}
+function gNameEl(g){const sp=document.createElement('span');sp.append((g.channel?'📢 ':'')+g.name);if(founderOf(g)===OWNER){const v=document.createElement('span');v.className='vb';v.innerHTML=BADGE;sp.append(v)}return sp}
 function normName(x){return String(x||'').trim().toLowerCase().replace(/\s+/g,' ')}
 function nameTaken(name,exceptId){const n=normName(name);return groups.some(g=>!g.dm&&g.id!==exceptId&&normName(g.name)===n&&(me===OWNER||founderOf(g)===OWNER))}
 const adminsOf=g=>g.admins&&g.admins.length?g.admins:[g.createdBy];
-function setGAv(el,g){if(g.dm)return setAv(el,peer(g));const im=safeImg(g.avatar);el.textContent='';el.style.backgroundImage=im?'url('+im+')':'';if(!im)el.textContent=ini(g.name)}
+function setGAv(el,g){if(g.dm)return setAv(el,peer(g));const im=safeImg(g.avatar);el.removeAttribute('data-u');el.classList.remove('on');el.textContent='';el.style.backgroundImage=im?'url('+im+')':'';if(!im)el.textContent=ini(g.name)}
 function openGroupInfo(id){gmId=id;$('#gmErr').textContent='';$('#gm').classList.remove('hidden');renderGroupInfo(true)}
 function closeGroupInfo(){gmId=null;$('#gm').classList.add('hidden')}
 async function gUpdate(data,okMsg){const er=$('#gmErr');er.textContent='';try{await db.doc('groups/'+gmId).update(data);if(okMsg)er.textContent=okMsg;return true}catch(e){er.textContent='Gagal menyimpan, coba lagi.';return false}}
@@ -505,6 +548,27 @@ function startReqs(){
     renderLists();
   });
 }
+
+// ---------- cari, edit, hapus, online, mengetik ----------
+let q='',pres={},typ={},unT=null,tT=null,lastTyp=0;
+function hl(t){const f=document.createDocumentFragment(),lo=t.toLowerCase();let p=0,k;while(q&&(k=lo.indexOf(q,p))>-1){f.append(t.slice(p,k));const mk=document.createElement('mark');mk.textContent=t.slice(k,k+q.length);f.append(mk);p=k+q.length}f.append(t.slice(p));return f}
+function editMsg(m,d){
+  d.onclick=null;d.textContent='';
+  const i=document.createElement('input');i.value=m.text;i.maxLength=1000;
+  const ok=mbtn('Simpan','',async()=>{const t=i.value.trim();if(!t)return;try{await db.doc('messages/'+gid+'/items/'+m.id).update({text:t,edited:true})}catch(e){}});
+  const no=mbtn('Batal','ghost',()=>renderChat());
+  i.onkeydown=e=>{if(e.key==='Enter')ok.click();if(e.key==='Escape')no.click()};
+  const r=document.createElement('div');r.className='act';r.append(ok,no);d.append(i,r);i.focus();
+}
+async function delMsg(m){try{await db.doc('messages/'+gid+'/items/'+m.id).update({deleted:true,text:''})}catch(e){}}
+$('#bSrch').onclick=()=>{const b=$('#sbar');b.classList.toggle('hidden');if(b.classList.contains('hidden')){q='';$('#sq').value=''}else $('#sq').focus();renderChat()};
+$('#sq').oninput=e=>{q=e.target.value.trim().toLowerCase();renderChat()};
+$('#mi').addEventListener('input',()=>{const n=Date.now();if(gid&&n-lastTyp>2500){lastTyp=n;db.doc('typing/'+gid+'_'+me).set({gid,u:me,t:n}).catch(()=>{})}});
+function online(u){return Date.now()-(pres[u]||0)<65000}
+function presTxt(u){return online(u)?'online':(pres[u]?'terakhir dilihat '+hm(pres[u]):'offline')}
+function beat(){if(me)db.doc('presence/'+me).set({t:Date.now()}).catch(()=>{})}
+function refreshPres(){document.querySelectorAll('.av[data-u]').forEach(e=>e.classList.toggle('on',online(e.dataset.u)));renderHead()}
+function startPresence(){beat();setInterval(beat,25000);setInterval(refreshPres,20000);db.collection('presence').onSnapshot(sn=>{pres={};sn.docs.forEach(d=>{pres[d.id]=d.data().t||0});refreshPres()})}
 
 // ---------- notifikasi ----------
 let lastRead={},subs={},track={},notifOn=store.get('chatku_notif')!=='off',ac=null,toastT=null;
