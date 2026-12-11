@@ -165,11 +165,13 @@ mark{background:#ffe066;color:#111;border-radius:3px;padding:0 2px}
 .svb p{font-size:24px;font-weight:700;overflow-wrap:anywhere;margin:0}
 .svb p.cap{font-size:15px;font-weight:500}
 .svf{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;gap:8px}
+#splash{position:fixed;inset:0;display:grid;place-items:center;z-index:100}
 </style>
 </head>
 <body>
 
-<div id="auth">
+<div id="splash"><div class="logo"><span class="lg">C</span></div></div>
+<div id="auth" class="hidden">
   <div class="card">
     <div class="logo"><span class="lg">C</span></div>
     <h1>ChatKu</h1>
@@ -447,7 +449,7 @@ function renderChat(){
 }
 $('#send').onsubmit=async e=>{
   e.preventDefault();const i=$('#mi'),t=i.value.trim();if(!t||!gid)return;i.value='';askPerm();
-  try{await db.collection('messages/'+gid+'/items').add({from:me,text:t,ts:Date.now(),...(rep?{reply:rep}:{})});clearReply();pushNotify({kind:'msg',gid,from:me,text:t.slice(0,100)})}catch(x){i.value=t}
+  try{pushNotify({kind:'msg',gid,from:me,text:t.slice(0,100)});await db.collection('messages/'+gid+'/items').add({from:me,text:t,ts:Date.now(),...(rep?{reply:rep}:{})});clearReply()}catch(x){i.value=t}
 };
 
 // ---------- profil ----------
@@ -610,8 +612,8 @@ function notifyReq(r){
   if(!notifOn)return;
   const title=r.type==='friend'?'Permintaan pertemanan':'Undangan grup',text=r.type==='friend'?'@'+r.from+' ingin berteman denganmu':'@'+r.from+' mengundangmu ke grup '+r.gname;
   beep();
-  if(document.hidden){if(!pushOn&&'Notification' in window&&Notification.permission==='granted'){try{new Notification(title,{body:text,tag:'req'})}catch(e){}}}
-  else toast(title,text,null);
+  if(document.hidden||!document.hasFocus())sysNotify(title,text,'req',null);
+  if(!document.hidden)toast(title,text,null);
 }
 function startReqs(){
   db.collection('requests').where('to','==',me).onSnapshot(sn=>{
@@ -641,7 +643,7 @@ function online(u){return Date.now()-(pres[u]||0)<65000}
 function presTxt(u){return online(u)?'online':(pres[u]?'terakhir dilihat '+hm(pres[u]):'offline')}
 function beat(){if(me)db.doc('presence/'+me).set({t:Date.now()}).catch(()=>{})}
 function refreshPres(){document.querySelectorAll('.av[data-u]').forEach(e=>e.classList.toggle('on',online(e.dataset.u)));renderHead()}
-function startPresence(){beat();setInterval(beat,25000);setInterval(refreshPres,20000);db.collection('presence').onSnapshot(sn=>{pres={};sn.docs.forEach(d=>{pres[d.id]=d.data().t||0});refreshPres()})}
+function startPresence(){warm();setInterval(warm,240000);beat();setInterval(beat,25000);setInterval(refreshPres,20000);db.collection('presence').onSnapshot(sn=>{pres={};sn.docs.forEach(d=>{pres[d.id]=d.data().t||0});refreshPres()})}
 
 // ---------- pengaturan ----------
 function closeSettings(){$('#st').classList.add('hidden')}
@@ -705,6 +707,7 @@ async function registerPush(){
     if(tok){await db.doc('tokens/'+me).set({list:firebase.firestore.FieldValue.arrayUnion(tok),t:Date.now()},{merge:true});pushOn=true}
   }catch(e){}
 }
+function warm(){try{fetch('/api/notify',{method:'GET'}).catch(()=>{})}catch(e){}}
 function pushNotify(p){try{fetch('/api/notify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(p)}).catch(()=>{})}catch(e){}}
 
 // ---------- balas, dibaca ----------
@@ -800,6 +803,7 @@ $('#svDel').onclick=async()=>{
 
 // ---------- pasang sebagai aplikasi ----------
 let instEv=null;
+if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{const d=e.data||{};if(d.type==='open'&&d.gid&&me)open(d.gid)});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/firebase-messaging-sw.js').catch(()=>{});
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e;$('#bInst').classList.remove('hidden')});
 window.addEventListener('appinstalled',()=>$('#bInst').classList.add('hidden'));
@@ -816,14 +820,19 @@ function markRead(id){const t=track[id],ts=t&&t.msgs.length?Math.max(...t.msgs.m
 function askPerm(){if(notifOn&&'Notification' in window&&Notification.permission==='default'){try{Notification.requestPermission().then(registerPush)}catch(e){}}}
 function beep(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.connect(g);g.connect(ac.destination);o.frequency.value=880;g.gain.setValueAtTime(.08,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+.25);o.start();o.stop(ac.currentTime+.25)}catch(e){}}
 function toast(title,text,id){const t=$('#toast');t.textContent='';const b=document.createElement('b'),p=document.createElement('span');b.textContent=title;p.textContent=text;t.append(b,p);t.classList.remove('hidden');t.onclick=()=>{t.classList.add('hidden');if(id)open(id)};clearTimeout(toastT);toastT=setTimeout(()=>t.classList.add('hidden'),4500)}
+function sysNotify(title,body,tag,gid){
+  if(!('Notification' in window)||Notification.permission!=='granted')return;
+  const opt={body,tag,icon:'/icons/icon-192.png',data:{gid:gid||null}};
+  const fb=()=>{try{const n=new Notification(title,opt);n.onclick=()=>{window.focus();if(gid)open(gid);n.close()}}catch(e){}};
+  if('serviceWorker' in navigator)navigator.serviceWorker.getRegistration().then(r=>r?r.showNotification(title,opt):fb()).catch(fb);else fb();
+}
 function notify(id,m){
   if(!notifOn)return;
   const g=groups.find(x=>x.id===id);if(!g)return;
   const title=g.dm?m.from:m.from+' \u2022 '+g.name,text=m.type==='image'?'Mengirim foto':m.type==='file'?'Mengirim file':String(m.text||'').slice(0,100);
   beep();
-  if(document.hidden){
-    if(!pushOn&&'Notification' in window&&Notification.permission==='granted'){try{const n=new Notification(title,{body:text,tag:id});n.onclick=()=>{window.focus();open(id);n.close()}}catch(e){}}
-  }else toast(title,text,id);
+  if(document.hidden||!document.hasFocus())sysNotify(title,text,id,id);
+  if(!document.hidden)toast(title,text,id);
 }
 function syncSubs(){
   const mine=groups.filter(g=>(g.members||[]).includes(me)).map(g=>g.id);
@@ -835,7 +844,7 @@ function syncSubs(){
     const t=track[id]={msgs:[],ready:false};
     subs[id]=db.collection('messages/'+id+'/items').orderBy('ts','desc').limit(50).onSnapshot(sn=>{
       t.msgs=sn.docs.map(d=>d.data());
-      if(t.ready){sn.docChanges().forEach(c=>{if(c.type==='added'){const m=c.doc.data();if(m.from!==me&&!(id===gid&&!document.hidden))notify(id,m)}})}
+      if(t.ready){sn.docChanges().forEach(c=>{if(c.type==='added'){const m=c.doc.data();if(m.from!==me&&!(id===gid&&!document.hidden&&document.hasFocus()))notify(id,m)}})}
       t.ready=true;
       if(id===gid&&!document.hidden)markRead(id);else{updTitle();renderLists()}
     });
@@ -847,14 +856,18 @@ renderBell();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&gid)markRead(gid)});
 
 // ---------- boot ----------
+function showAuth(){$('#splash').classList.add('hidden');$('#auth').classList.remove('hidden')}
 (async()=>{
   try{
     if(firebaseConfig.apiKey.startsWith('ISI'))throw new Error('config');
     firebase.initializeApp(firebaseConfig);db=firebase.firestore();
   }catch(e){db=null}
-  if(!db){$('#ae').textContent='Firebase belum diisi. Isi firebaseConfig di bagian atas script index.html.';return}
+  if(!db){showAuth();$('#ae').textContent='Firebase belum diisi. Isi firebaseConfig di bagian atas script index.html.';return}
   const saved=store.get('chatku_me');
-  if(saved){try{const s=await db.doc('users/'+saved).get();if(s.exists)enter(saved)}catch(e){}}
+  if(saved){
+    enter(saved);$('#splash').classList.add('hidden');
+    db.doc('users/'+saved).get().then(sn=>{if(!sn.exists){store.del('chatku_me');location.reload()}}).catch(()=>{});
+  }else showAuth();
 })();
 </script>
 </body>
