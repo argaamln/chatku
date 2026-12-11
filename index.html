@@ -132,6 +132,11 @@ mark{background:#ffe066;color:#111;border-radius:3px;padding:0 2px}
 #sbar{padding:8px 12px}
 #roNote{padding:14px;text-align:center;color:var(--sub)}
 .logo .lg{display:inline-grid;place-items:center;width:64px;height:64px;border-radius:20px;background:var(--brand);color:#fff;font-weight:800;font-size:30px;box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 8px 24px rgba(0,168,132,.4)}
+.att{margin-bottom:4px}
+.att img{max-width:240px;width:100%;border-radius:8px;display:block;cursor:pointer}
+.att a{color:var(--brand);font-weight:600;word-break:break-all}
+#lb{cursor:pointer;z-index:70}
+#lb img{max-width:100%;max-height:88vh;border-radius:12px}
 </style>
 </head>
 <body>
@@ -183,7 +188,7 @@ mark{background:#ffe066;color:#111;border-radius:3px;padding:0 2px}
       </div>
       <div id="sbar" class="hidden"><input id="sq" placeholder="Cari pesan di chat ini" autocomplete="off"></div>
       <div id="msgs"></div>
-      <form id="send"><input id="mi" placeholder="Ketik pesan" autocomplete="off" maxlength="1000"><button class="btn">Kirim</button></form>
+      <form id="send"><button type="button" class="btn ghost" id="bAtt">Lampir</button><input type="file" id="fAtt" class="hidden"><input id="mi" placeholder="Ketik pesan" autocomplete="off" maxlength="1000"><button class="btn">Kirim</button></form>
       <div id="roNote" class="hidden">Hanya admin yang bisa mengirim pesan di channel ini</div>
     </div>
   </section>
@@ -230,6 +235,7 @@ mark{background:#ffe066;color:#111;border-radius:3px;padding:0 2px}
     <input type="file" id="fGav" accept="image/*" class="hidden">
   </div>
 </div>
+<div id="lb" class="mod hidden"><img id="lbImg" alt="Foto"></div>
 <div id="toast" class="hidden"></div>
 <div id="pm" class="mod hidden">
   <div class="pc">
@@ -369,12 +375,13 @@ function renderChat(){
     if(m.from!==me&&!isDmCur()){const w=document.createElement('div');w.className='who';w.append(nameEl(m.from));w.style.cursor='pointer';w.onclick=()=>openProfile(m.from);d.append(w)}
     const tx=document.createElement('span');if(m.deleted){tx.textContent='Pesan ini dihapus';tx.style.cssText='font-style:italic;opacity:.7'}else if(q)tx.append(hl(m.text));else tx.textContent=m.text;
     const tm=document.createElement('span');tm.className='tm';tm.textContent=hm(m.ts)+(m.edited&&!m.deleted?' \u2022 diedit':'');
+    if(m.att&&!m.deleted)d.append(attEl(m));
     d.append(tx,tm);
     if(!m.deleted&&(m.from===me||canAdm)){
       d.style.cursor='pointer';
       d.onclick=ev=>{if(ev.target.closest('.act')||ev.target.closest('input'))return;const o=d.querySelector('.act');if(o){o.remove();return}
         const bar=document.createElement('div');bar.className='act';
-        if(m.from===me)bar.append(mbtn('Edit','ghost',()=>editMsg(m,d)));
+        if(m.from===me&&!m.att)bar.append(mbtn('Edit','ghost',()=>editMsg(m,d)));
         bar.append(mbtn('Hapus','dng',()=>delMsg(m)));d.append(bar)};
     }
     if(m.from!==me&&!isDmCur()){
@@ -572,7 +579,7 @@ function editMsg(m,d){
   i.onkeydown=e=>{if(e.key==='Enter')ok.click();if(e.key==='Escape')no.click()};
   const r=document.createElement('div');r.className='act';r.append(ok,no);d.append(i,r);i.focus();
 }
-async function delMsg(m){try{await db.doc('messages/'+gid+'/items/'+m.id).update({deleted:true,text:''})}catch(e){}}
+async function delMsg(m){if(m.att)db.doc('attachments/'+m.att).delete().catch(()=>{});try{await db.doc('messages/'+gid+'/items/'+m.id).update({deleted:true,text:''})}catch(e){}}
 $('#bSrch').onclick=()=>{const b=$('#sbar');b.classList.toggle('hidden');if(b.classList.contains('hidden')){q='';$('#sq').value=''}else $('#sq').focus();renderChat()};
 $('#sq').oninput=e=>{q=e.target.value.trim().toLowerCase();renderChat()};
 $('#mi').addEventListener('input',()=>{const n=Date.now();if(gid&&n-lastTyp>2500){lastTyp=n;db.doc('typing/'+gid+'_'+me).set({gid,u:me,t:n}).catch(()=>{})}});
@@ -589,6 +596,50 @@ $('#stX').onclick=closeSettings;
 $('#st').onclick=e=>{if(e.target.id==='st')closeSettings()};
 $('#stBioSave').onclick=async()=>{const m=$('#stMsg');m.textContent='';try{await db.doc('users/'+me).update({bio:$('#stBio').value.trim().slice(0,120)});m.textContent='Bio tersimpan.'}catch(e){m.textContent='Gagal menyimpan bio.'}};
 
+// ---------- lampiran foto & file ----------
+const MAXF=600*1024,attCache={};
+const fmtSize=n=>n>1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB';
+const rid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const okFile=d=>/^data:application\/octet-stream;base64,[A-Za-z0-9+\/=]+$/.test(d||'');
+function readDataUrl(f){return new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(f)})}
+function resizeMax(file,max){return new Promise((ok,no)=>{const im=new Image(),u=URL.createObjectURL(file);im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height)),w=Math.round(im.width*k),h=Math.round(im.height*k),c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(im,0,0,w,h);URL.revokeObjectURL(u);let d=c.toDataURL('image/jpeg',0.75);if(d.length>900000)d=c.toDataURL('image/jpeg',0.5);ok(d)};im.onerror=no;im.src=u})}
+async function getAtt(id){if(attCache[id])return attCache[id];const s=await db.doc('attachments/'+id).get();if(!s.exists)return null;return attCache[id]=s.data()}
+function openLb(src){$('#lbImg').src=src;$('#lb').classList.remove('hidden')}
+$('#lb').onclick=()=>$('#lb').classList.add('hidden');
+function attEl(m){
+  const w=document.createElement('div');w.className='att';
+  const fill=a=>{
+    w.textContent='';
+    const d=a?(m.type==='image'?safeImg(a.data):(okFile(a.data)?a.data:'')):'';
+    if(!d){w.textContent='Lampiran tidak tersedia.';return}
+    if(m.type==='image'){const im=document.createElement('img');im.src=d;im.alt='Foto';im.onclick=()=>openLb(d);w.append(im)}
+    else{const l=document.createElement('a');l.href=d;l.download=String(m.name||'file').replace(/[\\/:*?"<>|]/g,'_');l.textContent='Unduh '+(m.name||'file')+' ('+fmtSize(m.size||0)+')';w.append(l)}
+  };
+  if(attCache[m.att])fill(attCache[m.att]);
+  else{w.textContent='Memuat lampiran...';getAtt(m.att).then(fill).catch(()=>{w.textContent='Gagal memuat lampiran.'})}
+  return w;
+}
+async function sendAtt(file){
+  if(!gid)return;
+  const i=$('#mi'),old=i.placeholder;
+  try{
+    i.placeholder='Mengirim lampiran...';
+    let type,data;
+    if(file.type.startsWith('image/')){type='image';data=await resizeMax(file,1000)}
+    else{
+      if(file.size>MAXF){toast('Lampiran terlalu besar','Maksimal '+fmtSize(MAXF)+' per file.',null);return}
+      type='file';data=(await readDataUrl(file)).replace(/^data:[^;]*;/,'data:application/octet-stream;');
+    }
+    if(data.length>950000){toast('Lampiran terlalu besar','Pilih file yang lebih kecil.',null);return}
+    const id=rid();
+    await db.doc('attachments/'+id).set({data,gid,from:me,ts:Date.now()});
+    await db.collection('messages/'+gid+'/items').add({from:me,text:'',type,att:id,name:file.name.slice(0,80),size:file.size,ts:Date.now()});
+  }catch(e){toast('Gagal','Lampiran tidak terkirim.',null)}
+  finally{i.placeholder=old}
+}
+$('#bAtt').onclick=()=>$('#fAtt').click();
+$('#fAtt').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)sendAtt(f)};
+
 // ---------- notifikasi ----------
 let lastRead={},subs={},track={},notifOn=store.get('chatku_notif')!=='off',ac=null,toastT=null;
 const lrKey=()=>'chatku_read_'+me;
@@ -603,7 +654,7 @@ function toast(title,text,id){const t=$('#toast');t.textContent='';const b=docum
 function notify(id,m){
   if(!notifOn)return;
   const g=groups.find(x=>x.id===id);if(!g)return;
-  const title=g.dm?m.from:m.from+' \u2022 '+g.name,text=String(m.text||'').slice(0,100);
+  const title=g.dm?m.from:m.from+' \u2022 '+g.name,text=m.type==='image'?'Mengirim foto':m.type==='file'?'Mengirim file':String(m.text||'').slice(0,100);
   beep();
   if(document.hidden){
     if('Notification' in window&&Notification.permission==='granted'){try{const n=new Notification(title,{body:text,tag:id});n.onclick=()=>{window.focus();open(id);n.close()}}catch(e){}}
