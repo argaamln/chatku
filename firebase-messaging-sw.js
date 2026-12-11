@@ -12,3 +12,6 @@ firebase.initializeApp({
 // Notifikasi yang dikirim server ditampilkan otomatis oleh browser
 // saat ChatKu sedang ditutup atau berada di latar belakang.
 firebase.messaging();
+
+// Diperlukan agar ChatKu bisa dipasang sebagai aplikasi (PWA).
+self.addEventListener('fetch', () => {});
