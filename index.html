@@ -5,6 +5,10 @@
 <title>ChatKu</title>
 <meta name="claude:search" content="Aplikasi chat mirip WhatsApp. Pengguna daftar dan masuk dengan username dan password, menambah teman untuk chat pribadi, membuat atau bergabung ke grup, dan mengirim pesan secara real-time. Centang biru terverifikasi seperti di TikTok khusus untuk akun resmi pemilik. Tampilan hijau dengan gelembung chat, mendukung mode gelap dan layar ponsel.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#00a884">
+<link rel="icon" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/icon-192.png">
 <style>
 :root{--bg:#f0f2f5;--panel:#fff;--text:#111b21;--sub:#667781;--line:#e9edef;--brand:#00a884;--brand-d:#008069;--out:#d9fdd3;--in:#fff;--chat:#efeae2;--blue:#1d9bf0;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0b141a;--panel:#111b21;--text:#e9edef;--sub:#8696a0;--line:#222d34;--out:#005c4b;--in:#202c33;--chat:#0b141a;color-scheme:dark}}
@@ -234,6 +238,7 @@ mark{background:#ffe066;color:#111;border-radius:3px;padding:0 2px}
       <p class="err" id="fe"></p>
       <div class="sec" style="padding:6px 0 0">Notifikasi</div>
       <button class="btn sm ghost" id="bBell"></button>
+      <button class="btn sm hidden" id="bInst">Pasang aplikasi</button>
       <button class="btn dng" id="bOut">Keluar dari akun</button>
       <button class="btn ghost" id="stX">Tutup</button>
     </div>
@@ -792,6 +797,13 @@ $('#svDel').onclick=async()=>{
   try{if(s.att)db.doc('attachments/'+s.att).delete().catch(()=>{});await db.doc('stories/'+s.id).delete()}catch(e){}
   closeStory();
 };
+
+// ---------- pasang sebagai aplikasi ----------
+let instEv=null;
+if('serviceWorker' in navigator)navigator.serviceWorker.register('/firebase-messaging-sw.js').catch(()=>{});
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e;$('#bInst').classList.remove('hidden')});
+window.addEventListener('appinstalled',()=>$('#bInst').classList.add('hidden'));
+$('#bInst').onclick=async()=>{if(!instEv)return;instEv.prompt();try{await instEv.userChoice}catch(e){}instEv=null;$('#bInst').classList.add('hidden')};
 
 // ---------- notifikasi ----------
 let lastRead={},subs={},track={},notifOn=store.get('chatku_notif')!=='off',ac=null,toastT=null;
