@@ -12,6 +12,7 @@ module.exports = async (req, res) => {
   try {
     const b = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {});
     const from = String(b.from || '');
+    if ((await db.doc('bans/' + from).get()).exists) return res.status(403).end();
     let to = [], title = 'ChatKu', body = '', tag = 'req';
 
     if (b.kind === 'msg') {
@@ -38,7 +39,12 @@ module.exports = async (req, res) => {
 
     const snaps = await Promise.all(to.map(u => db.doc('tokens/' + u).get()));
     const tokens = [];
-    snaps.forEach(s => { if (s.exists) (s.data().list || []).forEach(t => tokens.push({ t, u: s.id })); });
+    snaps.forEach(s => {
+      if (!s.exists) return;
+      const dd = s.data();
+      if (b.kind === 'msg' && (dd.muted || []).includes(String(b.gid))) return;
+      (dd.list || []).forEach(t => tokens.push({ t, u: s.id }));
+    });
     if (!tokens.length) return res.status(200).json({ sent: 0 });
 
     const origin = req.headers.origin || ('https://' + req.headers.host);
