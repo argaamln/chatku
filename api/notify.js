@@ -12,7 +12,7 @@ module.exports = async (req, res) => {
   try {
     const b = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {});
     const from = String(b.from || '');
-    let to = [], title = 'ChatKu', body = '';
+    let to = [], title = 'ChatKu', body = '', tag = 'req';
 
     if (b.kind === 'msg') {
       const g = await db.doc('groups/' + b.gid).get();
@@ -22,6 +22,7 @@ module.exports = async (req, res) => {
       to = members.filter(u => u !== from);
       title = d.dm ? from : from + ' - ' + d.name;
       body = String(b.text || '').slice(0, 100);
+      tag = String(b.gid);
     } else if (b.kind === 'req') {
       const id = b.type === 'friend' ? 'f_' + from + '_' + b.to : 'g_' + b.gid + '_' + b.to;
       const r = await db.doc('requests/' + id).get();
@@ -44,7 +45,12 @@ module.exports = async (req, res) => {
     const r = await admin.messaging().sendEachForMulticast({
       tokens: tokens.map(x => x.t),
       notification: { title, body },
-      webpush: { fcmOptions: { link: origin } }
+      android: { priority: 'high' },
+      webpush: {
+        headers: { Urgency: 'high', TTL: '3600' },
+        notification: { title, body, tag, icon: origin + '/icons/icon-192.png' },
+        fcmOptions: { link: origin }
+      }
     });
 
     // hapus token yang sudah tidak berlaku
