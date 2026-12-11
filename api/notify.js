@@ -37,6 +37,11 @@ module.exports = async (req, res) => {
       return res.status(400).end();
     }
 
+    // lewati penerima yang memblokir pengirim
+    const bl = await Promise.all(to.map(u => db.doc('blocks/' + u).get()));
+    to = to.filter((u, i) => !(bl[i].exists && (bl[i].data().list || []).includes(from)));
+    if (!to.length) return res.status(200).json({ sent: 0 });
+
     const snaps = await Promise.all(to.map(u => db.doc('tokens/' + u).get()));
     const tokens = [];
     snaps.forEach(s => {
