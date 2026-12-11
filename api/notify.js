@@ -11,7 +11,10 @@ module.exports = async (req, res) => {
   if (req.method !== 'POST') return res.status(405).end();
   try {
     const b = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {});
-    const from = String(b.from || '');
+    const idt = String(req.headers.authorization || '').replace(/^Bearer /, '');
+    let from = '';
+    try { from = String((await admin.auth().verifyIdToken(idt)).email || '').split('@')[0]; }
+    catch (e) { return res.status(401).end(); }
     if ((await db.doc('bans/' + from).get()).exists) return res.status(403).end();
     let to = [], title = 'ChatKu', body = '', tag = 'req';
 
@@ -36,11 +39,6 @@ module.exports = async (req, res) => {
     } else {
       return res.status(400).end();
     }
-
-    // lewati penerima yang memblokir pengirim
-    const bl = await Promise.all(to.map(u => db.doc('blocks/' + u).get()));
-    to = to.filter((u, i) => !(bl[i].exists && (bl[i].data().list || []).includes(from)));
-    if (!to.length) return res.status(200).json({ sent: 0 });
 
     const snaps = await Promise.all(to.map(u => db.doc('tokens/' + u).get()));
     const tokens = [];
