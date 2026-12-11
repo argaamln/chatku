@@ -40,6 +40,8 @@ module.exports = async (req, res) => {
       return res.status(400).end();
     }
 
+    const bl = await Promise.all(to.map(u => db.doc('blocks/' + u).get()));
+    to = to.filter((u, i) => !(bl[i].exists && (bl[i].data().list || []).includes(from)));
     const snaps = await Promise.all(to.map(u => db.doc('tokens/' + u).get()));
     const tokens = [];
     snaps.forEach(s => {
