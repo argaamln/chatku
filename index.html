@@ -131,13 +131,14 @@ input,textarea,select{background:rgba(255,255,255,.22);border:1px solid var(--li
 mark{background:#ffe066;color:#111;border-radius:3px;padding:0 2px}
 #sbar{padding:8px 12px}
 #roNote{padding:14px;text-align:center;color:var(--sub)}
+.logo .lg{display:inline-grid;place-items:center;width:64px;height:64px;border-radius:20px;background:var(--brand);color:#fff;font-weight:800;font-size:30px;box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 8px 24px rgba(0,168,132,.4)}
 </style>
 </head>
 <body>
 
 <div id="auth">
   <div class="card">
-    <div class="logo">💬</div>
+    <div class="logo"><span class="lg">C</span></div>
     <h1>ChatKu</h1>
     <p class="tag">Ngobrol bareng teman dan grup</p>
     <div class="tabs"><button id="tL" class="on">Masuk</button><button id="tR">Daftar</button></div>
@@ -155,12 +156,8 @@ mark{background:#ffe066;color:#111;border-radius:3px;padding:0 2px}
     <div class="me">
       <div class="av" id="meAv"></div>
       <div class="nm" id="meNm"></div>
-      <button class="ib" id="bBell" title="Notifikasi">🔔</button>
-      <button class="ib" id="bPro" title="Profil saya">🙍</button>
-      <button class="ib" id="bFr" title="Tambah teman">👤</button>
-      <button class="ib" id="bNew" title="Buat grup">➕</button>
-      
-      <button class="ib" id="bOut" title="Keluar">⏻</button>
+      <button class="btn sm ghost" id="bNew">Grup baru</button>
+      <button class="btn sm ghost" id="bSet">Pengaturan</button>
     </div>
     <div class="panel hidden" id="pNew">
       <input id="gn" placeholder="Nama grup baru" maxlength="40">
@@ -169,11 +166,6 @@ mark{background:#ffe066;color:#111;border-radius:3px;padding:0 2px}
       <p class="err" id="gnErr"></p>
       <button class="btn sm" id="gc">Buat grup</button>
     </div>
-    <div class="panel hidden" id="pFr">
-      <input id="fu" placeholder="Username teman" autocapitalize="none" maxlength="20">
-      <p class="err" id="fe"></p>
-      <button class="btn sm" id="fa">Kirim permintaan</button>
-    </div>
     <div class="panel hidden" id="pVer">
       <p id="vTxt"></p>
       <button class="btn sm" id="vBtn"></button>
@@ -181,26 +173,46 @@ mark{background:#ffe066;color:#111;border-radius:3px;padding:0 2px}
     <div id="lists"></div>
   </aside>
   <section id="main">
-    <div id="empty"><div class="logo">💬</div><p>Pilih grup untuk mulai mengobrol,<br>atau buat grup baru dengan tombol ➕.</p></div>
+    <div id="empty"><div class="logo"><span class="lg">C</span></div><p>Pilih grup untuk mulai mengobrol,<br>atau buat grup baru dengan tombol Grup baru.</p></div>
     <div id="chat" class="hidden" style="display:flex;flex-direction:column;flex:1;min-height:0">
       <div id="head">
-        <button class="ib" id="back">←</button>
+        <button class="btn sm ghost" id="back">Kembali</button>
         <div class="av" id="gAv"></div>
         <div class="t"><b id="gNm"></b><small id="gMem"></small></div>
-        <button class="ib" id="bSrch" title="Cari pesan">🔍</button>
+        <button class="btn sm ghost" id="bSrch" title="Cari pesan">Cari</button>
       </div>
       <div id="sbar" class="hidden"><input id="sq" placeholder="Cari pesan di chat ini" autocomplete="off"></div>
       <div id="msgs"></div>
       <form id="send"><input id="mi" placeholder="Ketik pesan" autocomplete="off" maxlength="1000"><button class="btn">Kirim</button></form>
-      <div id="roNote" class="hidden">📢 Hanya admin yang bisa mengirim pesan di channel ini</div>
+      <div id="roNote" class="hidden">Hanya admin yang bisa mengirim pesan di channel ini</div>
     </div>
   </section>
 </div>
 
+<div id="st" class="mod hidden">
+  <div class="pc">
+    <div class="pbody" style="padding:20px">
+      <h2>Pengaturan</h2>
+      <div class="sec" style="padding:6px 0 0">Bio</div>
+      <textarea id="stBio" rows="3" maxlength="120" placeholder="Tulis bio kamu (maks. 120 karakter)"></textarea>
+      <button class="btn sm" id="stBioSave">Simpan bio</button>
+      <button class="btn sm ghost" id="bPro">Ubah foto dan banner</button>
+      <p class="err" id="stMsg"></p>
+      <div class="sec" style="padding:6px 0 0">Tambah teman</div>
+      <input id="fu" placeholder="Username teman" autocapitalize="none" maxlength="20">
+      <button class="btn sm" id="fa">Kirim permintaan</button>
+      <p class="err" id="fe"></p>
+      <div class="sec" style="padding:6px 0 0">Notifikasi</div>
+      <button class="btn sm ghost" id="bBell"></button>
+      <button class="btn dng" id="bOut">Keluar dari akun</button>
+      <button class="btn ghost" id="stX">Tutup</button>
+    </div>
+  </div>
+</div>
 <div id="gm" class="mod hidden">
   <div class="pc">
-    <div class="pb" style="height:90px"><button class="ib pcl" id="gX" title="Tutup">✕</button></div>
-    <div class="pavw"><div class="av pav" id="gmAv"></div><button class="btn sm pedit hidden" id="gmAvBtn">📷</button></div>
+    <div class="pb" style="height:90px"><button class="btn sm pcl" id="gX">Tutup</button></div>
+    <div class="pavw"><div class="av pav" id="gmAv"></div><button class="btn sm pedit hidden" id="gmAvBtn">Ganti foto</button></div>
     <div class="pbody">
       <h2 id="gmNm"></h2>
       <input id="gmName" class="hidden" maxlength="40" placeholder="Nama grup">
@@ -222,10 +234,10 @@ mark{background:#ffe066;color:#111;border-radius:3px;padding:0 2px}
 <div id="pm" class="mod hidden">
   <div class="pc">
     <div class="pb" id="pBan">
-      <button class="ib pcl" id="pX" title="Tutup">✕</button>
-      <button class="btn sm pedit hidden" id="pBanBtn">📷 Ganti banner</button>
+      <button class="btn sm pcl" id="pX">Tutup</button>
+      <button class="btn sm pedit hidden" id="pBanBtn">Ganti banner</button>
     </div>
-    <div class="pavw"><div class="av pav" id="pAv"></div><button class="btn sm pedit hidden" id="pAvBtn">📷</button></div>
+    <div class="pavw"><div class="av pav" id="pAv"></div><button class="btn sm pedit hidden" id="pAvBtn">Ganti foto</button></div>
     <div class="pbody">
       <h2 id="pNm"></h2>
       <small id="pUn"></small>
@@ -291,10 +303,10 @@ $('#bOut').onclick=()=>{store.del('chatku_me');location.reload()};
 const peer=g=>(g.members||[]).find(x=>x!==me)||me;
 const gname=g=>g.dm?peer(g):g.name;
 const isDmCur=()=>{const g=groups.find(x=>x.id===gid);return !!(g&&g.dm)};
-const tog=id=>{['pNew','pVer','pFr'].forEach(p=>{if(p!==id)$('#'+p).classList.add('hidden')});$('#'+id).classList.toggle('hidden')};
+const tog=id=>{['pNew','pVer'].forEach(p=>{if(p!==id)$('#'+p).classList.add('hidden')});$('#'+id).classList.toggle('hidden')};
 $('#bNew').onclick=()=>{tog('pNew');$('#gn').focus()};
 
-$('#bFr').onclick=()=>{tog('pFr');$('#fu').focus()};
+
 $('#fa').onclick=async()=>{
   const u=$('#fu').value.trim().toLowerCase(),er=$('#fe');er.textContent='';
   if(!u)return;
@@ -322,10 +334,10 @@ function renderLists(){
   const h=(t)=>{const d=document.createElement('div');d.className='sec';d.textContent=t;return d};
   if(reqs.length){L.append(h('Permintaan ('+reqs.length+')'));reqs.forEach(r=>L.append(reqRow(r)))}
   L.append(h('Teman'));
-  if(!dms.length){const p=document.createElement('p');p.style.cssText='padding:4px 14px;color:var(--sub);margin:0 0 8px';p.textContent='Belum ada teman. Tambah dengan 👤.';L.append(p)}
+  if(!dms.length){const p=document.createElement('p');p.style.cssText='padding:4px 14px;color:var(--sub);margin:0 0 8px';p.textContent='Belum ada teman. Tambah lewat Pengaturan.';L.append(p)}
   dms.forEach(g=>L.append(row(g,true)));
   L.append(h('Grup saya'));
-  if(!mine.length){const p=document.createElement('p');p.style.cssText='padding:4px 14px;color:var(--sub);margin:0 0 8px';p.textContent='Belum ada grup. Buat dengan ➕.';L.append(p)}
+  if(!mine.length){const p=document.createElement('p');p.style.cssText='padding:4px 14px;color:var(--sub);margin:0 0 8px';p.textContent='Belum ada grup. Buat dengan tombol Grup baru.';L.append(p)}
   mine.forEach(g=>L.append(row(g,true)));
   if(other.length){L.append(h('Temukan grup'));other.forEach(g=>L.append(row(g,false)))}
 }
@@ -355,7 +367,7 @@ function renderChat(){
   list.forEach((m,i)=>{
     const d=document.createElement('div');d.className='m'+(m.from===me?' me':'');
     if(m.from!==me&&!isDmCur()){const w=document.createElement('div');w.className='who';w.append(nameEl(m.from));w.style.cursor='pointer';w.onclick=()=>openProfile(m.from);d.append(w)}
-    const tx=document.createElement('span');if(m.deleted){tx.textContent='🚫 Pesan ini dihapus';tx.style.cssText='font-style:italic;opacity:.7'}else if(q)tx.append(hl(m.text));else tx.textContent=m.text;
+    const tx=document.createElement('span');if(m.deleted){tx.textContent='Pesan ini dihapus';tx.style.cssText='font-style:italic;opacity:.7'}else if(q)tx.append(hl(m.text));else tx.textContent=m.text;
     const tm=document.createElement('span');tm.className='tm';tm.textContent=hm(m.ts)+(m.edited&&!m.deleted?' \u2022 diedit':'');
     d.append(tx,tm);
     if(!m.deleted&&(m.from===me||canAdm)){
@@ -403,7 +415,7 @@ function closeProfile(){pmUser=null;$('#pm').classList.add('hidden')}
 async function openDm(u){const id='dm_'+[me,u].sort().join('_');if(groups.some(g=>g.id===id)){open(id);return}toast('Teman',await sendReq('friend',u),null)}
 $('#pX').onclick=closeProfile;
 $('#pm').onclick=e=>{if(e.target.id==='pm')closeProfile()};
-$('#bPro').onclick=()=>openProfile(me);
+$('#bPro').onclick=()=>{closeSettings();openProfile(me)};
 $('#meAv').onclick=$('#meNm').onclick=()=>openProfile(me);
 $('#gAv').onclick=$('#gNm').onclick=$('#gMem').onclick=()=>{const g=groups.find(x=>x.id===gid);if(!g)return;if(g.dm)openProfile(peer(g));else openGroupInfo(g.id)};
 $('#pAvBtn').onclick=()=>$('#fAv').click();
@@ -417,14 +429,14 @@ $('#fAv').onchange=e=>upImg(e.target,'avatar',256,256);
 $('#fBan').onchange=e=>upImg(e.target,'banner',900,300);
 $('#pSave').onclick=async()=>{
   const er=$('#pErr');er.textContent='';
-  try{await db.doc('users/'+me).update({bio:$('#pBioIn').value.trim().slice(0,120)});er.textContent='Bio tersimpan \u2713'}catch(e){er.textContent='Gagal menyimpan bio.'}
+  try{await db.doc('users/'+me).update({bio:$('#pBioIn').value.trim().slice(0,120)});er.textContent='Bio tersimpan.'}catch(e){er.textContent='Gagal menyimpan bio.'}
 };
 $('#pChat').onclick=async()=>{const u=pmUser;closeProfile();try{await openDm(u)}catch(e){}};
 
 // ---------- kelola grup ----------
 let gmId=null;
 function founderOf(g){return g.founder||g.createdBy}
-function gNameEl(g){const sp=document.createElement('span');sp.append((g.channel?'📢 ':'')+g.name);if(founderOf(g)===OWNER){const v=document.createElement('span');v.className='vb';v.innerHTML=BADGE;sp.append(v)}return sp}
+function gNameEl(g){const sp=document.createElement('span');sp.append(g.name);if(g.channel){const c=document.createElement('small');c.textContent='Channel';c.style.cssText='margin-left:6px;font-weight:600;color:var(--brand)';sp.append(c)}if(founderOf(g)===OWNER){const v=document.createElement('span');v.className='vb';v.innerHTML=BADGE;sp.append(v)}return sp}
 function normName(x){return String(x||'').trim().toLowerCase().replace(/\s+/g,' ')}
 function nameTaken(name,exceptId){const n=normName(name);return groups.some(g=>!g.dm&&g.id!==exceptId&&normName(g.name)===n&&(me===OWNER||founderOf(g)===OWNER))}
 const adminsOf=g=>g.admins&&g.admins.length?g.admins:[g.createdBy];
@@ -465,7 +477,7 @@ function renderGroupInfo(first){
 }
 $('#gX').onclick=closeGroupInfo;
 $('#gm').onclick=e=>{if(e.target.id==='gm')closeGroupInfo()};
-$('#gmSave').onclick=()=>{const n=$('#gmName').value.trim();if(!n){$('#gmErr').textContent='Nama grup tidak boleh kosong.';return}if(nameTaken(n,gmId)){$('#gmErr').textContent='Nama grup sudah dipakai, pilih nama lain.';return}gUpdate({name:n,public:$('#gmVis').value==='pub',desc:$('#gmDescIn').value.trim().slice(0,120)},'Tersimpan \u2713')};
+$('#gmSave').onclick=()=>{const n=$('#gmName').value.trim();if(!n){$('#gmErr').textContent='Nama grup tidak boleh kosong.';return}if(nameTaken(n,gmId)){$('#gmErr').textContent='Nama grup sudah dipakai, pilih nama lain.';return}gUpdate({name:n,public:$('#gmVis').value==='pub',desc:$('#gmDescIn').value.trim().slice(0,120)},'Tersimpan.')};
 $('#gmAvBtn').onclick=()=>$('#fGav').click();
 $('#fGav').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{await gUpdate({avatar:await resize(f,256,256)})}catch(x){$('#gmErr').textContent='Gagal mengunggah gambar.'}};
 $('#gmAddBtn').onclick=async()=>{
@@ -570,6 +582,13 @@ function beat(){if(me)db.doc('presence/'+me).set({t:Date.now()}).catch(()=>{})}
 function refreshPres(){document.querySelectorAll('.av[data-u]').forEach(e=>e.classList.toggle('on',online(e.dataset.u)));renderHead()}
 function startPresence(){beat();setInterval(beat,25000);setInterval(refreshPres,20000);db.collection('presence').onSnapshot(sn=>{pres={};sn.docs.forEach(d=>{pres[d.id]=d.data().t||0});refreshPres()})}
 
+// ---------- pengaturan ----------
+function closeSettings(){$('#st').classList.add('hidden')}
+$('#bSet').onclick=()=>{$('#stBio').value=(users[me]||{}).bio||'';$('#stMsg').textContent='';$('#fe').textContent='';$('#st').classList.remove('hidden')};
+$('#stX').onclick=closeSettings;
+$('#st').onclick=e=>{if(e.target.id==='st')closeSettings()};
+$('#stBioSave').onclick=async()=>{const m=$('#stMsg');m.textContent='';try{await db.doc('users/'+me).update({bio:$('#stBio').value.trim().slice(0,120)});m.textContent='Bio tersimpan.'}catch(e){m.textContent='Gagal menyimpan bio.'}};
+
 // ---------- notifikasi ----------
 let lastRead={},subs={},track={},notifOn=store.get('chatku_notif')!=='off',ac=null,toastT=null;
 const lrKey=()=>'chatku_read_'+me;
@@ -606,7 +625,7 @@ function syncSubs(){
     });
   });
 }
-function renderBell(){$('#bBell').textContent=notifOn?'🔔':'🔕'}
+function renderBell(){$('#bBell').textContent=notifOn?'Notifikasi: Aktif (klik untuk mematikan)':'Notifikasi: Mati (klik untuk mengaktifkan)'}
 $('#bBell').onclick=()=>{notifOn=!notifOn;store.set('chatku_notif',notifOn?'on':'off');renderBell();askPerm()};
 renderBell();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&gid)markRead(gid)});
