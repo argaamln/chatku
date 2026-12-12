@@ -809,7 +809,7 @@ async function sendAtt(file){
     try{const u=await cloudUpload(file,p=>{i.placeholder='Mengunggah '+p+'%...'});msg={...base,type:isV?'video':isI?'image':'file',url:u.url}}
     catch(e){
       if(e.message!=='nosign')throw e;
-      if(isV){toast('Video belum bisa dikirim','Penyimpanan video belum diatur di server.',null);return}
+      if(isV){toast('Video belum bisa dikirim',signMsg(e.status),null);return}
       let type,data;
       if(isI){type='image';data=await resizeMax(file,1000)}
       else{if(file.size>MAXF){toast('Lampiran terlalu besar','Maksimal '+fmtSize(MAXF)+' per file.',null);return}type='file';data=(await readDataUrl(file)).replace(/^data:[^;]*;/,'data:application/octet-stream;')}
@@ -818,7 +818,7 @@ async function sendAtt(file){
     }
     pushNotify({kind:'msg',gid,from:me,text:msg.type==='video'?'Mengirim video':msg.type==='image'?'Mengirim foto':'Mengirim file'});
     await db.collection('messages/'+gid+'/items').add({...msg,...(rep?{reply:rep}:{})});clearReply();
-  }catch(e){toast('Gagal','Lampiran tidak terkirim.',null)}
+  }catch(e){toast('Gagal','Lampiran tidak terkirim: '+(e.message||'coba lagi')+'.',null)}
   finally{i.placeholder=old}
 }
 $('#bAtt').onclick=()=>$('#fAtt').click();
@@ -894,7 +894,7 @@ $('#saSend').onclick=async()=>{
     else if(f){const data=await resizeMax(f,720),id=rid();await db.doc('attachments/'+id).set({data,from:me,ts:Date.now()});await db.collection('stories').add({...base,type:'image',att:id,text:t})}
     else await db.collection('stories').add({...base,type:'text',text:t,bg:$('#saBg').value});
     $('#sa').classList.add('hidden');
-  }catch(e){er.textContent='Gagal mengirim story.'}
+  }catch(e){er.textContent=e.message==='nosign'?signMsg(e.status):'Gagal mengirim story: '+(e.message||'coba lagi')}
 };
 function openStory(u){
   const a=storyUsers()[u];if(!a)return;
@@ -1046,9 +1046,16 @@ $('#pRep').onclick=()=>{const u=pmUser;if(!u)return;closeProfile();openReport({k
 // ---------- unggah ke Cloudinary ----------
 const MAXV=50*1024*1024,MAXC=10*1024*1024;
 const okUrl=u=>/^https:\/\/res\.cloudinary\.com\/[A-Za-z0-9_\-\/\.%]+$/.test(u||'');
-async function signUp(){try{const t=await firebase.auth().currentUser.getIdToken();const r=await fetch('/api/sign',{method:'POST',headers:{Authorization:'Bearer '+t}});return r.ok?await r.json():null}catch(e){return null}}
+async function signUp(){try{const t=await firebase.auth().currentUser.getIdToken();const r=await fetch('/api/sign',{method:'POST',headers:{Authorization:'Bearer '+t}});return r.ok?await r.json():{fail:r.status}}catch(e){return{fail:0}}}
+function signMsg(st){
+  if(st===404)return 'File api/sign.js belum ada di GitHub, atau deploy-nya belum selesai.';
+  if(st===501)return 'Kunci Cloudinary belum terbaca di Vercel. Cek tiga variabelnya lalu Redeploy.';
+  if(st===401||st===403)return 'Sesi login bermasalah atau akunmu diblokir. Coba keluar lalu masuk lagi.';
+  if(st===0)return 'Tidak bisa menghubungi server. Cek koneksi internetmu.';
+  return 'Server error ('+st+'). Cek Logs di Vercel.';
+}
 async function cloudUpload(file,onp){
-  const sg=await signUp();if(!sg)throw new Error('nosign');
+  const sg=await signUp();if(sg.fail!==undefined){const er=new Error('nosign');er.status=sg.fail;throw er}
   return new Promise((ok,no)=>{
     const fd=new FormData();fd.append('file',file);fd.append('api_key',sg.key);fd.append('timestamp',sg.timestamp);fd.append('signature',sg.signature);fd.append('folder',sg.folder);
     const x=new XMLHttpRequest();x.open('POST','https://api.cloudinary.com/v1_1/'+sg.cloud+'/auto/upload');
