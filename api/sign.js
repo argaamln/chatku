@@ -10,6 +10,14 @@ const db = admin.firestore();
 
 // Memberi tanda tangan unggah ke Cloudinary, hanya untuk pengguna yang sudah login dan tidak diblokir.
 module.exports = async (req, res) => {
+  // Pemeriksaan cepat: buka /api/sign di browser untuk melihat variabel mana yang sudah terbaca (hanya ya/tidak).
+  if (req.method === 'GET') {
+    return res.status(200).json({
+      CLOUDINARY_CLOUD_NAME: !!process.env.CLOUDINARY_CLOUD_NAME,
+      CLOUDINARY_API_KEY: !!process.env.CLOUDINARY_API_KEY,
+      CLOUDINARY_API_SECRET: !!process.env.CLOUDINARY_API_SECRET
+    });
+  }
   if (req.method !== 'POST') return res.status(405).end();
   try {
     const idt = String(req.headers.authorization || '').replace(/^Bearer /, '');
